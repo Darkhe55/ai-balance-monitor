@@ -90,7 +90,7 @@ public final class FloatingBallView {
             return percent;
         }
 
-        /** 下一次刷新（窗口重置）时间，如 "20:00"；无则 null。 */
+        /** 下一次刷新（窗口重置）时间，如 "11-28 20:00" / "13小时25分" / "42分10秒"；无则 null。 */
         public String resetTime() {
             return resetTime;
         }
@@ -659,9 +659,10 @@ public final class FloatingBallView {
         pctLabel.setMinWidth(34);
         pctLabel.setMaxWidth(34);
 
+        // 周/月额度重置在 1 天以上显示日期（11-28 20:00），需比原「HH:mm」更宽的文本区
         Label reset = new Label(q.resetTime() == null ? "" : "下次刷新 " + q.resetTime());
         reset.getStyleClass().add("ball-quota-reset");
-        reset.setMaxWidth(100);
+        reset.setMaxWidth(126);
 
         if (pct <= 0) {
             startExhaustPulse(fill);

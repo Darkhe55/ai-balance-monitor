@@ -187,6 +187,10 @@ public final class MainView extends BorderPane {
      * 遵守账户「展示条目」配置（displayEntries 过滤 + 排序）与展示形式（用户显式设为
      * 文字形式的窗口/模型行不再进入悬浮球，保证与主卡片勾选一致）。
      */
+    /** 重置时间嵌在标签里的格式（如 GLM「5 小时窗口（重置 11-23 08:00）」）。 */
+    private static final java.util.regex.Pattern EMBEDDED_RESET =
+            java.util.regex.Pattern.compile("[（(]\\s*重置\\s*([^）)]+?)\\s*[）)]\\s*$");
+
     static java.util.List<FloatingBallView.QuotaRow> extractQuotaRows(BalanceSnapshot s,
                                                                       java.util.List<String> displayEntries,
                                                                       java.util.Map<String, String> entryModes) {
@@ -217,41 +221,45 @@ public final class MainView extends BorderPane {
             if (EntryFormat.MODE_TEXT.equals(EntryFormat.modeOf(entryModes, d.key()))) {
                 continue;
             }
-            if (lbl.contains("窗口")) {
-                String name = lbl.substring(0, lbl.length() - 2);
+            // 部分厂商把重置时间嵌在标签里（GLM），拆出来放进独立的「下次刷新」列，
+            // 避免悬浮球标签被截断后时间丢失。
+            String displayLabel = lbl;
+            String embeddedReset = null;
+            java.util.regex.Matcher embedded = EMBEDDED_RESET.matcher(lbl);
+            if (embedded.find()) {
+                embeddedReset = embedded.group(1).strip();
+                displayLabel = lbl.substring(0, embedded.start()).strip();
+            }
+            if (displayLabel.contains("窗口")) {
+                String name = displayLabel.substring(0, displayLabel.length() - 2);
                 String reset = resets.get(name);
                 if (reset == null) {
                     reset = resets.get(name + "窗口");
                 }
-                out.add(new FloatingBallView.QuotaRow(lbl, EntryFormat.parseRemainPercent(val), reset));
-            } else if (lbl.startsWith("模型")) {
-                out.add(new FloatingBallView.QuotaRow(lbl, EntryFormat.parseRemainPercent(val), null));
+                if (reset == null && embeddedReset != null && !embeddedReset.isEmpty()) {
+                    reset = formatResetTime(embeddedReset);
+                }
+                out.add(new FloatingBallView.QuotaRow(displayLabel,
+                        EntryFormat.parseRemainPercent(val), reset));
+            } else if (displayLabel.startsWith("模型")) {
+                out.add(new FloatingBallView.QuotaRow(displayLabel,
+                        EntryFormat.parseRemainPercent(val), null));
             }
         }
         return out;
     }
 
-    /** 重置时间归一化为 HH:mm（epoch 毫秒 / ISO 时间 / 已格式化文本兼容）。 */
-    private static String formatResetTime(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            if (raw.matches("\\d{12,13}")) {
-                return java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-                        .withZone(java.time.ZoneId.systemDefault())
-                        .format(java.time.Instant.ofEpochMilli(Long.parseLong(raw)));
-            }
-            if (raw.matches("\\d{4}-\\d{2}-\\d{2}.*")) {
-                return java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-                        .withZone(java.time.ZoneId.systemDefault())
-                        .format(java.time.Instant.parse(
-                                raw.replace(' ', 'T') + (raw.contains("Z") ? "" : "Z")));
-            }
-        } catch (Exception ignored) {
-            // 已是可显示文本则原样使用
-        }
-        return raw;
+    /**
+     * 悬浮球重置时间展示：委托 {@link TimeFormat} 做自适应粒度
+     * （≥1 天显示日期，&lt;1 天显示小时，再细到分钟/秒）。
+     */
+    static String formatResetTime(String raw) {
+        return TimeFormat.relative(raw);
+    }
+
+    /** 可注入当前时刻的 {@link #formatResetTime(String)}，便于单元测试。 */
+    static String formatResetTime(String raw, Instant now) {
+        return TimeFormat.relative(raw, now);
     }
 
     private static String ballCaption(BalanceSnapshot s) {

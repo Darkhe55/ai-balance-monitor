@@ -244,7 +244,8 @@ public final class AccountCard extends VBox {
             } else {
                 Label label = new Label(line.label());
                 label.getStyleClass().add("detail-label");
-                Label value = new Label(line.value());
+                // 主界面时间统一为本地绝对时间（如 11-23 08:00），避免直接暴露 ISO/epoch
+                Label value = new Label(TimeFormat.forDetail(line.label(), line.value()));
                 value.getStyleClass().add("detail-value");
                 value.setMaxWidth(200);
                 value.setWrapText(true);

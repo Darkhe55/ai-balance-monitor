@@ -301,7 +301,7 @@ final class DisplayEntriesDialog {
         Label name = new Label(e.label());
         name.getStyleClass().add("detail-label");
         name.setMaxWidth(150);
-        Label value = new Label(e.value());
+        Label value = new Label(TimeFormat.forDetail(e.label(), e.value()));
         value.getStyleClass().add("detail-value");
         value.setMaxWidth(90);
         value.setAlignment(Pos.CENTER_RIGHT);

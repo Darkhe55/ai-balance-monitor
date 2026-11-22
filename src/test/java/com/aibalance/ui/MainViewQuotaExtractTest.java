@@ -12,6 +12,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MainViewQuotaExtractTest {
 
+    /** 未来重置时间（MM-dd HH:mm）：避免固定日期变成过去后触发「已重置」。 */
+    private static final String FIVE_RESET = inDays(2);
+    private static final String WEEK_RESET = inDays(3);
+    private static final String GLM_FIVE_RESET = inDays(2);
+    private static final String GLM_WEEK_RESET = inDays(3);
+
+    private static String inDays(int days) {
+        return java.time.LocalDateTime.now().plusDays(days)
+                .withSecond(0).withNano(0)
+                .format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm"));
+    }
+
     /** MiniMax 套餐真实明细结构（5 小时窗口/周窗口/模型行 + 各自重置行）。 */
     private static BalanceSnapshot miniMaxSnapshot() {
         return BalanceSnapshot.ok(ProviderId.MINIMAX, "m1", "mmx")
@@ -19,9 +31,9 @@ class MainViewQuotaExtractTest {
                 .amount(100.0).percent(100.0)
                 .message("5 小时窗口剩余 100%")
                 .detail("5 小时窗口", "已用 0% · 剩余 100%")
-                .detail("5 小时重置", "10-11 20:00")
+                .detail("5 小时重置", FIVE_RESET)
                 .detail("周窗口", "已用 99% · 剩余 1%")
-                .detail("周窗口重置", "10-12 00:00")
+                .detail("周窗口重置", WEEK_RESET)
                 .detail("模型 general", "5h 剩余 100% · 周剩余 1%")
                 .detail("计量口径", "Token Plan 订阅额度（现金余额需控制台查看）")
                 .build();
@@ -39,7 +51,7 @@ class MainViewQuotaExtractTest {
         FloatingBallView.QuotaRow five = qs.get(0);
         assertEquals("5 小时窗口", five.label());
         assertEquals(100.0, five.percent(), 1e-9);
-        assertEquals("10-11 20:00", five.resetTime());
+        assertEquals(FIVE_RESET, five.resetTime());
     }
 
     @Test
@@ -48,7 +60,26 @@ class MainViewQuotaExtractTest {
         FloatingBallView.QuotaRow weekly = qs.get(1);
         assertEquals("周窗口", weekly.label());
         assertEquals(1.0, weekly.percent(), 1e-9);
-        assertEquals("10-12 00:00", weekly.resetTime());
+        assertEquals(WEEK_RESET, weekly.resetTime());
+    }
+
+    @Test
+    void embeddedGlmResetIsSplitOutOfLabel() {
+        // GLM 把重置时间写在标签里：悬浮球应拆出独立重置列，并去掉标签中的时间避免被截断
+        BalanceSnapshot s = BalanceSnapshot.ok(ProviderId.GLM, "g1", "glm")
+                .label("Coding Plan 额度").currency("%")
+                .amount(50.0).percent(50.0)
+                .message("ok")
+                .detail("5 小时窗口（重置 " + GLM_FIVE_RESET + "）", "剩余 23800000.00 · 已用 40%")
+                .detail("周窗口（重置 " + GLM_WEEK_RESET + "）", "已用 52% · 剩余 48%")
+                .build();
+        List<FloatingBallView.QuotaRow> qs = MainView.extractQuotaRows(s, null, null);
+        assertEquals(2, qs.size());
+        assertEquals("5 小时窗口", qs.get(0).label());
+        assertEquals(GLM_FIVE_RESET, qs.get(0).resetTime());
+        assertEquals("周窗口", qs.get(1).label());
+        assertEquals(GLM_WEEK_RESET, qs.get(1).resetTime());
+        assertEquals(48.0, qs.get(1).percent(), 1e-9);
     }
 
     @Test
@@ -61,17 +92,69 @@ class MainViewQuotaExtractTest {
     }
 
     @Test
-    void epochMillisResetIsFormatted() {
+    void epochMillisResetFarShowsDate() {
+        java.time.Instant target = java.time.Instant.now().plus(java.time.Duration.ofDays(5));
         BalanceSnapshot s = BalanceSnapshot.ok(ProviderId.MINIMAX, "m2", "mmx")
                 .label("Token Plan 额度").currency("%")
                 .amount(100.0).percent(100.0)
                 .message("ok")
                 .detail("5 小时窗口", "已用 0% · 剩余 100%")
-                .detail("5 小时重置", "1791720000000")
+                .detail("5 小时重置", String.valueOf(target.toEpochMilli()))
                 .build();
         List<FloatingBallView.QuotaRow> qs = MainView.extractQuotaRows(s, null, null);
         assertEquals(1, qs.size());
-        assertEquals("20:00", qs.get(0).resetTime());
+        // 剩余超过一天：从日期开始展示（MM-dd HH:mm），而不是只显示 HH:mm
+        assertEquals(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")
+                        .withZone(java.time.ZoneId.systemDefault()).format(target),
+                qs.get(0).resetTime());
+    }
+
+    @Test
+    void isoResetFromOpenCodeShowsDate() {
+        // OpenCode Go 的周/月窗口 resetsAt 为 ISO 时间；悬浮球必须先显示日期而不是只有时分
+        java.time.Instant target = java.time.Instant.now().plus(java.time.Duration.ofDays(10));
+        BalanceSnapshot s = BalanceSnapshot.ok(ProviderId.OPENCODE_GO, "oc", "opencode")
+                .label("5 小时窗口剩余").currency("%")
+                .amount(80.0).percent(80.0)
+                .message("ok")
+                .detail("每周窗口", "剩余 88.0%")
+                .detail("每周窗口重置", target.toString())
+                .build();
+        List<FloatingBallView.QuotaRow> qs = MainView.extractQuotaRows(s, null, null);
+        assertEquals(1, qs.size());
+        assertEquals(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")
+                        .withZone(java.time.ZoneId.systemDefault()).format(target),
+                qs.get(0).resetTime());
+    }
+
+    @Test
+    void resetBelowOneDayShowsHoursThenMinutes() {
+        java.time.Instant now = java.time.Instant.parse("2026-11-22T05:00:00Z");
+        assertEquals("13小时25分",
+                MainView.formatResetTime(now.plus(java.time.Duration.ofHours(13).plusMinutes(25)).toString(), now));
+        assertEquals("2小时",
+                MainView.formatResetTime(now.plus(java.time.Duration.ofHours(2)).toString(), now));
+    }
+
+    @Test
+    void resetBelowOneHourShowsMinutesThenSeconds() {
+        java.time.Instant now = java.time.Instant.parse("2026-11-22T05:00:00Z");
+        assertEquals("42分10秒",
+                MainView.formatResetTime(now.plus(java.time.Duration.ofMinutes(42).plusSeconds(10)).toString(), now));
+        assertEquals("8秒",
+                MainView.formatResetTime(now.plus(java.time.Duration.ofSeconds(8)).toString(), now));
+    }
+
+    @Test
+    void expiredResetShowsReset() {
+        java.time.Instant now = java.time.Instant.parse("2026-11-22T05:00:00Z");
+        assertEquals("已重置",
+                MainView.formatResetTime(now.minusSeconds(5).toString(), now));
+    }
+
+    @Test
+    void unparseableResetTextPassesThrough() {
+        assertEquals("待定", MainView.formatResetTime("待定"));
     }
 
     @Test
