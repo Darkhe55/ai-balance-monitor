@@ -275,13 +275,18 @@ public final class App extends Application {
         stage.setTitle("AI 余额监控");
         stage.setMinWidth(880);
         stage.setMinHeight(600);
-        stage.getIcons().addAll(SvgIcon.windowIcons());
+        stage.getIcons().addAll(SvgIcon.windowIcons(light));
         stage.setScene(scene);
         final boolean snapshotMode = snapshot != null || snapshotDialog != null
                 || snapshotMenu != null || snapshotBall != null || snapshotPrefs != null
                 || snapshotEntries != null || snapshotError != null
                 || enterBall;
         final TrayManager tray = new TrayManager();
+        // 主题切换时同步主窗口/任务栏与托盘图标；悬浮球图标由 ballView.setLightTheme 自行同步
+        mainView.setThemeListener(isLight -> {
+            stage.getIcons().setAll(SvgIcon.windowIcons(isLight));
+            tray.updateIcon(SvgIcon.windowIcon(isLight));
+        });
         if (!snapshotMode) {
             installTray(tray, stage, ballView);
         }
@@ -702,7 +707,7 @@ public final class App extends Application {
             return;
         }
         try {
-            tray.install(SvgIcon.windowIcon(),
+            tray.install(SvgIcon.windowIcon(mainView.isLightTheme()),
                     () -> showMainFromBall(stage, ballView),
                     () -> exitApp(stage, ballView, tray));
         } catch (Throwable t) {
@@ -719,7 +724,7 @@ public final class App extends Application {
             stage.toFront();
         }
         // 窗口隐藏再显示后，Windows 可能丢失自定义任务栏图标，重新应用一次保证不回退默认
-        stage.getIcons().setAll(SvgIcon.windowIcons());
+        stage.getIcons().setAll(SvgIcon.windowIcons(mainView.isLightTheme()));
         // 切回主界面时触发一次刷新，确保数据最新
         mainView.refreshNow();
     }

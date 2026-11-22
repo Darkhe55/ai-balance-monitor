@@ -67,6 +67,24 @@ class ConfigStoreTest {
     }
 
     @Test
+    void accountChangesDoNotResetPersistedTheme() {
+        ConfigStore store = new ConfigStore(tempDir.resolve("config.json"));
+
+        ConfigStore.AppConfig cfg = new ConfigStore.AppConfig();
+        cfg.setTheme("light");
+        cfg.getAccounts().add(new AccountConfig(ProviderId.DEEPSEEK, "主账户", "sk-test", null));
+        store.save(cfg);
+
+        // 模拟账户增删后的 persist()：重新读取、改账户再保存，主题必须保留
+        ConfigStore.AppConfig loaded = store.load();
+        loaded.getAccounts().clear();
+        loaded.getAccounts().add(new AccountConfig(ProviderId.MOONSHOT, "新账户", "sk-test-2", null));
+        store.save(loaded);
+
+        assertEquals("light", store.load().getTheme());
+    }
+
+    @Test
     void persistsBillingModeAndFallsBackToDefaults() {
         ConfigStore store = new ConfigStore(tempDir.resolve("config.json"));
 

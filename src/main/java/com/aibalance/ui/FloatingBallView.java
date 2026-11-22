@@ -227,7 +227,7 @@ public final class FloatingBallView {
         // 任务栏不显示由 WinTrayHacks.hideBallFromTaskbar 剔除，系统托盘常驻不受影响。
         stage.setAlwaysOnTop(true);
         stage.setTitle("AI 余额监控 · 悬浮球");
-        stage.getIcons().addAll(SvgIcon.windowIcons());
+        stage.getIcons().addAll(SvgIcon.windowIcons(lightTheme));
 
         buildBall();
         buildPanel();
@@ -738,6 +738,8 @@ public final class FloatingBallView {
     /** 跟随主界面明暗主题切换（动态挂载/卸载亮色样式表，面板与球体渐变随之变化）。 */
     public void setLightTheme(boolean light) {
         this.lightTheme = light;
+        // 悬浮球窗口自身也带应用图标（任务栏隐藏前/预览时可见），随主题同步
+        stage.getIcons().setAll(SvgIcon.windowIcons(light));
         if (scene == null) {
             return;
         }

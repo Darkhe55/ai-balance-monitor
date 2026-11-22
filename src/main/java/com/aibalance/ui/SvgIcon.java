@@ -21,8 +21,10 @@ import java.io.InputStream;
  */
 final class SvgIcon {
 
-    /** 窗口图标位图：暗色圆角底 + 蓝色钱包与用量柱（与 exe 图标同一套设计）。 */
+    /** 窗口图标位图：暗色圆角底 + 仪表盘（与 exe 图标同一套设计）。 */
     private static final String WINDOW_ICON_RESOURCE = "/com/aibalance/ui/app-icon.png";
+    /** 浅色主题窗口图标：浅色圆角底 + 深紫红仪表盘，避免浅色标题栏/任务栏上仍显示深色块。 */
+    private static final String WINDOW_ICON_LIGHT_RESOURCE = "/com/aibalance/ui/app-icon-light.png";
 
     private SvgIcon() {
     }
@@ -61,23 +63,32 @@ final class SvgIcon {
     }
 
     /**
-     * 窗口图标：优先用位图 {@code app-icon.png}（与 exe 图标同一套设计）。
+     * 窗口图标（暗色主题）：优先用位图 {@code app-icon.png}。
      *
      * <p>位图资源缺失或解码失败时回退到单色表盘，保证源码可独立编译运行。
-     * 托盘图标不走这里——托盘只有 16–32 px，位图在该尺寸下不可读，仍用矢量表盘。
      */
     static Image windowIcon() {
-        try (InputStream in = SvgIcon.class.getResourceAsStream(WINDOW_ICON_RESOURCE)) {
-            if (in != null) {
-                Image img = new Image(in);
-                if (!img.isError() && img.getWidth() > 0 && img.getHeight() > 0) {
-                    return img;
+        return windowIcon(false);
+    }
+
+    /** 按主题选择窗口图标：浅色用 {@code app-icon-light.png}，缺失时回退到暗色位图/矢量表盘。 */
+    static Image windowIcon(boolean light) {
+        String[] resources = light
+                ? new String[]{WINDOW_ICON_LIGHT_RESOURCE, WINDOW_ICON_RESOURCE}
+                : new String[]{WINDOW_ICON_RESOURCE};
+        for (String resource : resources) {
+            try (InputStream in = SvgIcon.class.getResourceAsStream(resource)) {
+                if (in != null) {
+                    Image img = new Image(in);
+                    if (!img.isError() && img.getWidth() > 0 && img.getHeight() > 0) {
+                        return img;
+                    }
                 }
+            } catch (IOException | RuntimeException e) {
+                System.err.println("WINDOW_ICON_FALLBACK: " + e);
             }
-        } catch (IOException | RuntimeException e) {
-            System.err.println("WINDOW_ICON_FALLBACK: " + e);
         }
-        return render(32, Color.web("#E07BA8"));
+        return render(32, Color.web(light ? "#B04A76" : "#E07BA8"));
     }
 
     /**
@@ -85,7 +96,12 @@ final class SvgIcon {
      * 避免只提供大图时任务栏图标回退为默认 Java 图标。
      */
     static java.util.List<Image> windowIcons() {
-        Image base = windowIcon();
+        return windowIcons(false);
+    }
+
+    /** 按主题生成多尺寸窗口图标列表。 */
+    static java.util.List<Image> windowIcons(boolean light) {
+        Image base = windowIcon(light);
         java.util.List<Image> out = new java.util.ArrayList<>();
         for (int size : new int[]{16, 32, 48, 256}) {
             out.add(size == (int) base.getWidth() ? base : scaled(base, size));

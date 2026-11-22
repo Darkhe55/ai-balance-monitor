@@ -74,6 +74,10 @@ public final class MainView extends BorderPane {
 
     private boolean lightTheme;
 
+    /** 主题切换回调：App 用于同步主窗口/任务栏/托盘图标（悬浮球自身在 setLightTheme 内更新）。 */
+    private java.util.function.Consumer<Boolean> themeListener = light -> {
+    };
+
     private final StackPane refreshProgress = new StackPane();
     private final Region progressTrack = new Region();
     private final Region progressBar = new Region();
@@ -89,7 +93,7 @@ public final class MainView extends BorderPane {
         this.http = http;
         this.lightTheme = lightTheme;
         this.cachedAccounts = new ArrayList<>(configStore.load().getAccounts());
-        this.themeToggle.setText(lightTheme ? "浅色" : "深色");
+        this.themeToggle.setText(lightTheme ? "深色" : "浅色");
 
         buildHeader();
         buildBody();
@@ -103,6 +107,12 @@ public final class MainView extends BorderPane {
     /** 当前是否为亮色主题（供对话框、卡片菜单同步主题）。 */
     public boolean isLightTheme() {
         return lightTheme;
+    }
+
+    /** 设置主题切换回调（App 用于同步窗口/托盘图标）。 */
+    public void setThemeListener(java.util.function.Consumer<Boolean> listener) {
+        this.themeListener = listener == null ? light -> {
+        } : listener;
     }
 
     /** 快照验证用：向内存账户列表追加种子账户（不持久化）。 */
@@ -769,7 +779,7 @@ public final class MainView extends BorderPane {
     /** 切换明暗主题：更新样式表与持久化配置（悬浮球同步跟随）。 */
     private void toggleTheme() {
         lightTheme = !lightTheme;
-        themeToggle.setText(lightTheme ? "浅色" : "深色");
+        themeToggle.setText(lightTheme ? "深色" : "浅色");
         Scene scene = getScene();
         if (scene != null) {
             String lightCss = Objects.requireNonNull(
@@ -793,6 +803,8 @@ public final class MainView extends BorderPane {
         ConfigStore.AppConfig cfg = configStore.load();
         cfg.setTheme(lightTheme ? "light" : "dark");
         configStore.save(cfg);
+        // 主窗口/任务栏/托盘图标随主题切换（持久化由上面的 configStore.save 完成）
+        themeListener.accept(lightTheme);
 
         // 主题切换缓和过渡：内容区轻微淡入，避免生硬跳变
         Node body = getCenter();

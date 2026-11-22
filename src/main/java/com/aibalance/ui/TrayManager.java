@@ -16,8 +16,8 @@ import java.awt.event.MouseEvent;
  */
 final class TrayManager {
 
-    private TrayIcon trayIcon;
-    private boolean installed;
+    private volatile TrayIcon trayIcon;
+    private volatile boolean installed;
 
     /**
      * 安装托盘图标。
@@ -59,6 +59,23 @@ final class TrayManager {
             // 托盘不可用（极简桌面/远程会话等）不影响主流程
             installed = false;
             return false;
+        }
+    }
+
+    /** 主题切换时更新托盘图标（未安装托盘时静默忽略）。 */
+    void updateIcon(Image iconImage) {
+        if (!installed || trayIcon == null || iconImage == null) {
+            return;
+        }
+        try {
+            java.awt.image.BufferedImage bi = SvgIcon.toBufferedImage(iconImage);
+            java.awt.EventQueue.invokeLater(() -> {
+                if (installed && trayIcon != null) {
+                    trayIcon.setImage(bi);
+                }
+            });
+        } catch (Exception ignored) {
+            // 图标更新失败不影响主流程
         }
     }
 
