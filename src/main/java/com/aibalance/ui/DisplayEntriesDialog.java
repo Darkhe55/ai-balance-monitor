@@ -70,7 +70,11 @@ final class DisplayEntriesDialog {
     /** 非阻塞打开（供无头快照验证钩子使用）；快照无可配置条目时返回 null。 */
     static Dialog<Result> showNonBlocking(Window owner, AccountConfig account,
                                           BalanceSnapshot snapshot, boolean light) {
-        return buildDialog(owner, account, snapshot, light);
+        Dialog<Result> dialog = buildDialog(owner, account, snapshot, light);
+        if (dialog != null) {
+            dialog.show();
+        }
+        return dialog;
     }
 
     private static Dialog<Result> buildDialog(Window owner, AccountConfig account,
@@ -172,10 +176,13 @@ final class DisplayEntriesDialog {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setPrefViewportHeight(360);
-        scroll.setMaxHeight(440);
         scroll.getStyleClass().add("dialog-scroll");
         dialog.getDialogPane().setContent(scroll);
+        // 视口高度跟随内容（上限受屏幕高度约束）：条目少时完整显示，条目多时在框内滚动
+        DialogFit.fit(scroll, body);
+        dialog.getDialogPane().setPrefWidth(640);
+        dialog.getDialogPane().setMinWidth(520);
+        dialog.getDialogPane().setMaxWidth(760);
 
         Button saveBtn = (Button) dialog.getDialogPane().lookupButton(saveType);
         saveBtn.getStyleClass().add("button-primary");
@@ -205,8 +212,10 @@ final class DisplayEntriesDialog {
     private static ComboBox<String> buildModeBox(Entry e, AccountConfig account) {
         ComboBox<String> box = new ComboBox<>();
         box.getItems().addAll("进度条", "文字");
-        box.setMaxWidth(82);
-        box.setPrefWidth(82);
+        // 紧凑下拉：默认内边距会把「进度条」压成「进…」，收紧内边距并留足文字宽度
+        box.getStyleClass().add("entry-mode-box");
+        box.setMaxWidth(96);
+        box.setPrefWidth(96);
         // 默认形式：已配置则按配置；否则 metric 且可作进度条默认进度条，其余默认文字
         String savedMode = account.entryMode(e.key());
         String selected = "文字";
@@ -255,7 +264,9 @@ final class DisplayEntriesDialog {
             Region dot = new Region();
             dot.getStyleClass().add("metric-dot");
             dot.setStyle("-fx-background-color: " + groupColor.getOrDefault(group, DETAIL_GROUP_COLOR) + ";");
+            dot.setMinSize(8, 8);
             dot.setPrefSize(8, 8);
+            dot.setMaxSize(8, 8);
             Label groupName = new Label(group);
             groupName.getStyleClass().add("metric-cap");
             Label count = new Label(items.size() + " 条");
@@ -296,15 +307,20 @@ final class DisplayEntriesDialog {
         Region dot = new Region();
         dot.getStyleClass().add("metric-dot");
         dot.setStyle("-fx-background-color: " + e.color() + ";");
+        dot.setMinSize(7, 7);
         dot.setPrefSize(7, 7);
+        dot.setMaxSize(7, 7);
 
         Label name = new Label(e.label());
         name.getStyleClass().add("detail-label");
         name.setMaxWidth(150);
+        Tooltip.install(name, new Tooltip(e.label()));
         Label value = new Label(TimeFormat.forDetail(e.label(), e.value()));
         value.getStyleClass().add("detail-value");
-        value.setMaxWidth(90);
+        value.setMaxWidth(200);
         value.setAlignment(Pos.CENTER_RIGHT);
+        // 值可能被省略号截断：完整值放进悬浮提示
+        Tooltip.install(value, new Tooltip(TimeFormat.forDetail(e.label(), e.value())));
 
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);

@@ -73,6 +73,20 @@
     -aib-badge-muted-border: rgba(100, 116, 139, 0.30);
     -aib-badge-muted-text: #94A3B8;
     -aib-badge-muted-dot: #94A3B8;
+
+    /* 主按钮 / 刷新进度条 / 空状态核心：必须跟随主题强调色，
+       否则亮色主题（蓝色强调）下会残留暗紫红，界面同时出现两套强调色 */
+    -aib-primary-top: #B04A76;
+    -aib-primary-bottom: #8E3A60;
+    -aib-primary-border: #C15885;
+    -aib-primary-hover-top: #C25C8C;
+    -aib-primary-hover-bottom: #9C426E;
+    -aib-bar-from: #B04A76;
+    -aib-bar-to: #E07BA8;
+    -aib-core-hi: #E07BA8;
+    -aib-core-mid: #B04A76;
+    -aib-core-lo: #8E3A60;
+    -aib-ripple: #B04A76;
 }
 
 /* ---------------- 根 ---------------- */
@@ -127,13 +141,14 @@
 }
 
 .button-primary {
-    -fx-background-color: linear-gradient(to bottom, #B04A76, #8E3A60);
+    -fx-background-color: linear-gradient(to bottom, -aib-primary-top, -aib-primary-bottom);
     -fx-text-fill: #FFFFFF;
-    -fx-border-color: #C15885;
+    -fx-border-color: -aib-primary-border;
 }
 
+/* 悬停只做同色系提亮：旧写法固定蓝色，暗色主题下会从紫红跳成蓝 */
 .button-primary:hover {
-    -fx-background-color: linear-gradient(to bottom, #3D74FA, #2B59E6);
+    -fx-background-color: linear-gradient(to bottom, -aib-primary-hover-top, -aib-primary-hover-bottom);
 }
 
 .button-primary:disabled {
@@ -263,6 +278,15 @@
     -fx-text-fill: -aib-text;
 }
 
+/* 展示条目对话框的形式下拉：收紧内边距，保证「进度条」完整显示（默认内边距会截成「进…」） */
+.entry-mode-box {
+    -fx-padding: 0;
+}
+
+.entry-mode-box .list-cell {
+    -fx-padding: 4 6 4 8;
+}
+
 /* ---------------- 滚动区域 ---------------- */
 .app-scroll {
     -fx-background-color: transparent;
@@ -329,7 +353,7 @@
 }
 
 .refresh-bar {
-    -fx-background-color: linear-gradient(to right, #B04A76, #E07BA8);
+    -fx-background-color: linear-gradient(to right, -aib-bar-from, -aib-bar-to);
     -fx-background-radius: 1;
 }
 
@@ -529,6 +553,23 @@
     -fx-background-color: -aib-badge-muted-dot;
 }
 
+/* 圆点自身同时带徽章类（悬浮球面板行）时没有父子关系，需单独着色，否则圆点是空心的 */
+.status-dot.badge-ok {
+    -fx-background-color: -aib-badge-ok-dot;
+}
+
+.status-dot.badge-warn {
+    -fx-background-color: -aib-badge-warn-dot;
+}
+
+.status-dot.badge-err {
+    -fx-background-color: -aib-badge-err-dot;
+}
+
+.status-dot.badge-muted {
+    -fx-background-color: -aib-badge-muted-dot;
+}
+
 .badge-muted .status-text {
     -fx-text-fill: -aib-badge-muted-text;
 }
@@ -569,14 +610,14 @@
 
 .empty-core {
     -fx-background-color: radial-gradient(center 32% 32%, radius 60%,
-            #E07BA8, #B04A76 72%, #8E3A60);
+            -aib-core-hi, -aib-core-mid 72%, -aib-core-lo);
     -fx-background-radius: 999;
 }
 
 /* 涟漪脉冲环：呼吸动画的外层淡出描边，仅空状态显示时播放 */
 .empty-ripple {
     -fx-background-color: transparent;
-    -fx-border-color: #B04A76;
+    -fx-border-color: -aib-ripple;
     -fx-border-width: 1;
     -fx-background-radius: 999;
     -fx-border-radius: 999;
@@ -762,12 +803,12 @@
     -fx-border-width: 1;
     -fx-border-radius: 14;
     -fx-padding: 12 10 10 10;
-    -fx-min-width: 108;
-    -fx-max-width: 108;
-    -fx-pref-width: 108;
-    -fx-min-height: 108;
-    -fx-max-height: 108;
-    -fx-pref-height: 108;
+    -fx-min-width: 124;
+    -fx-max-width: 124;
+    -fx-pref-width: 124;
+    -fx-min-height: 110;
+    -fx-max-height: 110;
+    -fx-pref-height: 110;
     -fx-cursor: hand;
 }
 

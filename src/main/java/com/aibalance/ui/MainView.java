@@ -175,7 +175,9 @@ public final class MainView extends BorderPane {
             }
             String amountText;
             if (s == null || s.primaryAmount() == null) {
-                amountText = status == BalanceSnapshot.Status.NOT_CONFIGURED ? "未配置" : "未获取";
+                // 与主卡片一致：金额位固定显示「未获取」，状态位再区分未配置/失败，
+                // 避免同一行出现两次「未配置」
+                amountText = "未获取";
             } else if ("tokens".equalsIgnoreCase(s.primaryCurrency())) {
                 amountText = String.format("%,d", s.primaryAmount().longValue()) + " tokens";
             } else {

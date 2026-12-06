@@ -106,15 +106,16 @@ final class ProviderPickerDialog {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setPrefViewportWidth(620);
-        scroll.setPrefViewportHeight(430);
+        scroll.setPrefViewportWidth(660);
         scroll.getStyleClass().add("picker-scroll");
         dialog.getDialogPane().setContent(scroll);
+        // 视口高度跟随内容（上限受屏幕高度约束）：厂商多时在框内滚动，不撑破屏幕
+        DialogFit.fit(scroll, sections);
         dialog.setResizable(true);
         // 宽度上限：防止高 DPI/多显示比例下网格弹窗占满或超出屏幕
-        dialog.getDialogPane().setPrefWidth(680);
-        dialog.getDialogPane().setMinWidth(560);
-        dialog.getDialogPane().setMaxWidth(760);
+        dialog.getDialogPane().setPrefWidth(720);
+        dialog.getDialogPane().setMinWidth(600);
+        dialog.getDialogPane().setMaxWidth(800);
         return dialog;
     }
 
@@ -185,7 +186,9 @@ final class ProviderPickerDialog {
         Label name = new Label(pid.getDisplayName());
         name.getStyleClass().add("provider-tile-name");
         name.setWrapText(true);
-        name.setMaxWidth(96);
+        // 名称区宽度 = 格子内容宽度（124 - 两侧 10 内边距）：最长名称
+        // 「阿里云百炼·账户余额与账单（中国站）」两行放得下，不靠省略号截断
+        name.setMaxWidth(104);
         // 名称行高固定（最多两行），保证所有格子在名称区等高对齐
         name.setMinHeight(32);
         name.setMaxHeight(32);

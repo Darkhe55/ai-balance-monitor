@@ -59,6 +59,19 @@
     -aib-badge-muted-border: rgba(100, 116, 139, 0.28);
     -aib-badge-muted-text: #64748B;
     -aib-badge-muted-dot: #94A3B8;
+
+    /* 主按钮 / 刷新进度条 / 空状态核心：亮色强调色为蓝，覆盖 app.css 的暗紫红默认值 */
+    -aib-primary-top: #3D74FA;
+    -aib-primary-bottom: #2B59E6;
+    -aib-primary-border: #2B59E6;
+    -aib-primary-hover-top: #2F67F6;
+    -aib-primary-hover-bottom: #2451DB;
+    -aib-bar-from: #2F67F6;
+    -aib-bar-to: #6E9BFF;
+    -aib-core-hi: #7FA6FF;
+    -aib-core-mid: #2F67F6;
+    -aib-core-lo: #2451DB;
+    -aib-ripple: #2F67F6;
 }
 
 /* ---------------- 根背景微光（亮色） ---------------- */

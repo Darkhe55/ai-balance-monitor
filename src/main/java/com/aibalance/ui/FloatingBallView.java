@@ -556,7 +556,11 @@ public final class FloatingBallView {
 
         // 账户主行：品牌点 + 名称/厂商 | 金额/状态（右对齐）
         Region dot = new Region();
+        // min/max 必须一起锁：StackPane 会把可缩放子节点拉伸到自身尺寸，只设 pref 会变成 12×13 方块
+        dot.setMinSize(8, 8);
         dot.setPrefSize(8, 8);
+        dot.setMaxSize(8, 8);
+        dot.getStyleClass().add("brand-dot");
         dot.setStyle("-fx-background-color: " + r.brandColor() + ";");
         StackPane dotWrap = new StackPane(dot);
         dotWrap.setAlignment(Pos.TOP_LEFT);
@@ -578,7 +582,9 @@ public final class FloatingBallView {
         amount.getStyleClass().add("ball-row-amount");
         amount.setMaxWidth(120);
         Region statusDot = new Region();
+        statusDot.setMinSize(6, 6);
         statusDot.setPrefSize(6, 6);
+        statusDot.setMaxSize(6, 6);
         statusDot.getStyleClass().addAll("status-dot",
                 switch (r.status()) {
                     case OK -> "badge-ok";

@@ -137,6 +137,9 @@ final class PreferencesDialog {
         CheckBox autoCollapse = new CheckBox("悬浮球自动收回（鼠标离开缩略面板 3 秒后自动收起为悬浮球）");
         autoCollapse.getStyleClass().add("pref-auto-collapse");
         autoCollapse.setSelected(current.autoCollapseBall);
+        // 文案较长：允许换行并占满表单列，否则在对话框宽度内被省略号截断
+        autoCollapse.setWrapText(true);
+        autoCollapse.setMaxWidth(Double.MAX_VALUE);
 
         GridPane grid = new GridPane();
         grid.setHgap(12);
@@ -182,10 +185,10 @@ final class PreferencesDialog {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setPrefViewportHeight(180);
-        scroll.setMaxHeight(200);
         scroll.getStyleClass().add("dialog-scroll");
         dialog.getDialogPane().setContent(scroll);
+        // 视口高度跟随内容：默认设置项完整显示，不出现滚动条
+        DialogFit.fit(scroll, grid);
         dialog.setResizable(true);
 
         Button saveBtn = (Button) dialog.getDialogPane().lookupButton(saveTypeKey);

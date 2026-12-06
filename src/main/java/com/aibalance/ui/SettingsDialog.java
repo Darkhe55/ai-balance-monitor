@@ -91,8 +91,9 @@ final class SettingsDialog {
 
         ColumnConstraints c0 = new ColumnConstraints();
         c0.setMinWidth(88);
-        c0.setPrefWidth(185);
-        c0.setMaxWidth(240);
+        // 标签列按最长标签（云厂商 Secret 名称）留宽即可，过宽会挤压输入列
+        c0.setPrefWidth(140);
+        c0.setMaxWidth(190);
         ColumnConstraints c1 = new ColumnConstraints();
         c1.setHgrow(Priority.ALWAYS);
         grid.getColumnConstraints().addAll(c0, c1);
@@ -278,11 +279,12 @@ final class SettingsDialog {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setPrefViewportHeight(200);
-        scroll.setMaxHeight(220);
         scroll.getStyleClass().add("dialog-scroll");
 
         dialog.getDialogPane().setContent(scroll);
+        // 视口高度跟随表单内容（上限受屏幕高度约束）：常见表单完整显示、不出现滚动条；
+        // 切换服务导致行增减时同步调整窗口高度，避免下半部分被裁掉
+        DialogFit.fit(scroll, grid);
         dialog.setResizable(true);
         // 宽度上限：防止长内容/高 DPI 下对话框占满或超出屏幕；预设舒适宽度
         dialog.getDialogPane().setPrefWidth(560);

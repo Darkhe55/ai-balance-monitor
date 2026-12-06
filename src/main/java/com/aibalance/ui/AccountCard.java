@@ -97,7 +97,10 @@ public final class AccountCard extends VBox {
         ProviderId pid = account.getProviderId();
         brandDot.getStyleClass().add("brand-dot");
         brandDot.setStyle("-fx-background-color: " + pid.getBrandColor() + ";");
+        // min/max 必须一起锁：HBox 会把可缩放子节点拉伸到行高，只设 pref 会被拉成椭圆
+        brandDot.setMinSize(8, 8);
         brandDot.setPrefSize(8, 8);
+        brandDot.setMaxSize(8, 8);
 
         providerName.setText(pid.getDisplayName());
         providerName.getStyleClass().add("provider-name");
@@ -127,8 +130,9 @@ public final class AccountCard extends VBox {
         amountValue.getStyleClass().add("amount-value");
         amountCurrency.getStyleClass().add("amount-currency");
         amountCaption.getStyleClass().add("amount-caption");
-        amountCaption.setMaxWidth(280);
-        // 错误/说明信息可能较长：必须换行显示完整，否则超出 280px 的部分被省略号截断
+        // 错误/说明信息可能较长：必须换行显示完整，否则超出的部分被省略号截断；
+        // 换行宽度跟随卡片实际宽度（窗口变窄、卡片缩到 300px 时固定 280 会溢出内边距）
+        amountCaption.maxWidthProperty().bind(card.widthProperty().subtract(34));
         amountCaption.setWrapText(true);
         HBox amountRow = new HBox(8, amountValue, amountCurrency);
         amountRow.setAlignment(Pos.BASELINE_LEFT);
@@ -154,7 +158,9 @@ public final class AccountCard extends VBox {
         detailsBox.getStyleClass().add("card-details");
 
         // 页脚
+        statusDot.setMinSize(6, 6);
         statusDot.setPrefSize(6, 6);
+        statusDot.setMaxSize(6, 6);
         statusDot.getStyleClass().add("status-dot");
         statusText.getStyleClass().add("status-text");
         statusPill.getChildren().addAll(statusDot, statusText);
@@ -291,7 +297,9 @@ public final class AccountCard extends VBox {
             Region dot = new Region();
             dot.getStyleClass().add("metric-dot");
             dot.setStyle("-fx-background-color: " + m.capability().getColor() + ";");
+            dot.setMinSize(7, 7);
             dot.setPrefSize(7, 7);
+            dot.setMaxSize(7, 7);
 
             Label cap = new Label(m.capability().getLabel());
             cap.getStyleClass().add("metric-cap");
@@ -337,7 +345,7 @@ public final class AccountCard extends VBox {
                 Label note = new Label(m.note());
                 note.getStyleClass().add("detail-label");
                 note.setWrapText(true);
-                note.setMaxWidth(280);
+                note.maxWidthProperty().bind(card.widthProperty().subtract(34));
                 block.getChildren().add(note);
             }
             metricsBox.getChildren().add(block);
