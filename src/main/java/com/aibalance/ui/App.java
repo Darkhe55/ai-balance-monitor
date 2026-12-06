@@ -1,5 +1,6 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
@@ -151,6 +152,12 @@ public final class App extends Application {
         ConfigStore.AppConfig cfg = configStore.load();
         final boolean configUnreadable = configStore.unreadable();
 
+        // 界面语言：必须先于任何界面构建载入，保证首帧就是用户上次选择的语言
+        String savedLang = UiStateStore.loadLanguage(configStore.configFile().getParent());
+        if (savedLang != null) {
+            I18n.setLanguage(savedLang);
+        }
+
         // 百炼旧入口迁移：
         // 1) 已移除 / 已合并的入口（模型限流配额 BAILIAN、官方账单 BAILIAN_BILLING、
         //    账户余额 QWEN_ACCOUNT）→「阿里云百炼·账户余额与账单」入口；
@@ -274,7 +281,7 @@ public final class App extends Application {
             ballView.refreshPanelIfOpen();
         }));
 
-        stage.setTitle("AI 余额监控");
+        stage.setTitle(I18n.t("AI 余额监控"));
         stage.setMinWidth(880);
         stage.setMinHeight(600);
         stage.getIcons().addAll(SvgIcon.windowIcons(light));
@@ -289,6 +296,13 @@ public final class App extends Application {
             stage.getIcons().setAll(SvgIcon.windowIcons(isLight));
             tray.updateIcon(SvgIcon.windowIcon(isLight));
         });
+        // 语言切换：主界面、悬浮球、窗口标题与托盘菜单立即重绘（不需重启）
+        I18n.addListener(() -> javafx.application.Platform.runLater(() -> {
+            mainView.relabel();
+            ballView.relabel();
+            stage.setTitle(I18n.t("AI 余额监控"));
+            tray.relabel();
+        }));
         if (!snapshotMode) {
             installTray(tray, stage, ballView);
         }
@@ -308,7 +322,7 @@ public final class App extends Application {
         stage.show();
         applyTitleBarTheme(stage, light);
         if (configUnreadable && !snapshotMode) {
-            warnConfigUnreadable(configStore.configFile());
+            warnConfigUnreadable(configStore.configFile(), light);
         }
 
         if (enterBall) {
@@ -692,14 +706,15 @@ public final class App extends Application {
      * <p>此时应用处于只读保护状态（原文件不会被写回）。不提示的话，用户看到的只是
      * "账户全没了"，却不知道数据还在、也不能安全地新建——这正是本提示要消除的歧义。
      */
-    private static void warnConfigUnreadable(java.nio.file.Path file) {
+    private static void warnConfigUnreadable(java.nio.file.Path file, boolean light) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("配置无法读取");
-        alert.setHeaderText("已停止写入配置，原文件未被修改");
-        alert.setContentText("配置文件无法解析：\n" + file
-                + "\n\n为避免账户与 API Key 被空配置覆盖，本次运行不会保存任何配置。"
+        alert.setTitle(I18n.t("配置无法读取"));
+        alert.setHeaderText(I18n.t("已停止写入配置，原文件未被修改"));
+        alert.setContentText(I18n.t("配置文件无法解析：\n%s\n\n为避免账户与 API Key 被空配置覆盖，本次运行不会保存任何配置。"
                 + "\n原文件已原样保留，同目录下的 config.corrupted-<时间戳>.bak 是同一份内容的备份。"
-                + "\n\n请手动检查该文件（修复内容，或改名移走）后重启本程序。");
+                + "\n\n请手动检查该文件（修复内容，或改名移走）后重启本程序。", file));
+        // 裸 Alert 默认走 Modena 白底皮肤：统一挂主界面主题，与明暗模式保持一致
+        DialogTheme.apply(alert.getDialogPane(), light, "alert-pane");
         alert.showAndWait();
     }
 

@@ -1,5 +1,6 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import javafx.geometry.Insets;
@@ -81,7 +82,7 @@ final class DisplayEntriesDialog {
                                               BalanceSnapshot snapshot, boolean light) {
         Dialog<Result> dialog = new Dialog<>();
         dialog.initOwner(owner);
-        dialog.setTitle("展示条目 · " + account.getProviderId().getDisplayName());
+        dialog.setTitle(I18n.t("展示条目 · %s", account.getProviderId().getDisplayName()));
         dialog.getDialogPane().getStylesheets().add(
                 SettingsDialog.class.getResource("/com/aibalance/ui/app.css").toExternalForm());
         if (light) {
@@ -90,8 +91,8 @@ final class DisplayEntriesDialog {
         }
         dialog.getDialogPane().getStyleClass().add("picker-pane");
 
-        ButtonType saveType = new ButtonType("保存", ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancelType = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType saveType = new ButtonType(I18n.t("保存"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType(I18n.t("取消"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().addAll(saveType, cancelType);
 
         // 组装条目：能力区块（metrics）在前，明细行（details）在后，均来自最近一次快照
@@ -103,15 +104,15 @@ final class DisplayEntriesDialog {
                         true, m.percent() != null));
             }
             for (BalanceSnapshot.DetailLine d : snapshot.details()) {
-                entries.add(new Entry(d.key(), d.label(), d.value(), DETAIL_GROUP_TITLE, DETAIL_GROUP_COLOR,
+                entries.add(new Entry(d.key(), d.label(), d.value(), I18n.t(DETAIL_GROUP_TITLE), DETAIL_GROUP_COLOR,
                         false, EntryFormat.canRenderBar(d.value())));
             }
         }
         if (entries.isEmpty()) {
-            dialog.setHeaderText("暂无条目数据");
+            dialog.setHeaderText(I18n.t("暂无条目数据"));
             VBox empty = new VBox(8);
             empty.setPadding(new Insets(14, 10, 10, 10));
-            Label msg = new Label("该账户尚未获取到可配置的数据条目。请先在账户卡片上点击「立即刷新」获取数据，再打开「展示条目」进行配置。");
+            Label msg = new Label(I18n.t("该账户尚未获取到可配置的数据条目。请先在账户卡片上点击「立即刷新」获取数据，再打开「展示条目」进行配置。"));
             msg.getStyleClass().add("form-hint");
             msg.setWrapText(true);
             empty.getChildren().add(msg);
@@ -124,7 +125,7 @@ final class DisplayEntriesDialog {
             return dialog;
         }
 
-        dialog.setHeaderText("勾选要在账户卡片展示的内容；每行可选择「进度条」或「文字」形式（条目来自该账户最近一次查询结果）");
+        dialog.setHeaderText(I18n.t("勾选要在账户卡片展示的内容；每行可选择「进度条」或「文字」形式（条目来自该账户最近一次查询结果）"));
 
         // 已保存配置：key 集合 → 勾选状态（行顺序以当前快照为准；用户可再调整）
         java.util.Set<String> saved = new java.util.HashSet<>();
@@ -139,7 +140,7 @@ final class DisplayEntriesDialog {
         for (Entry e : entries) {
             CheckBox cb = new CheckBox();
             cb.setSelected(saved.contains(e.key()));
-            cb.setTooltip(new Tooltip("勾选后在卡片展示「" + e.label() + "」"));
+            cb.setTooltip(new Tooltip(I18n.t("勾选后在卡片展示「%s」", I18n.t(e.label()))));
             ComboBox<String> modeBox = buildModeBox(e, account);
             rows.add(new Row(e.key(), cb, modeBox));
         }
@@ -198,7 +199,7 @@ final class DisplayEntriesDialog {
             for (Row r : rows) {
                 if (r.check().isSelected()) {
                     out.add(r.key());
-                    String mode = "进度条".equals(r.modeBox().getValue())
+                    String mode = barModeLabel().equals(r.modeBox().getValue())
                             ? EntryFormat.MODE_BAR : EntryFormat.MODE_TEXT;
                     modes.put(r.key(), mode);
                 }
@@ -208,30 +209,40 @@ final class DisplayEntriesDialog {
         return dialog;
     }
 
+    /** 形式下拉框的「进度条」选项文案（运行时按当前语言取值）。 */
+    private static String barModeLabel() {
+        return I18n.t("进度条");
+    }
+
+    /** 形式下拉框的「文字」选项文案（运行时按当前语言取值）。 */
+    private static String textModeLabel() {
+        return I18n.t("文字");
+    }
+
     /** 构建某条目的形式下拉框：进度条/文字；不可作进度条的条目禁用进度条选项。 */
     private static ComboBox<String> buildModeBox(Entry e, AccountConfig account) {
         ComboBox<String> box = new ComboBox<>();
-        box.getItems().addAll("进度条", "文字");
+        box.getItems().addAll(barModeLabel(), textModeLabel());
         // 紧凑下拉：默认内边距会把「进度条」压成「进…」，收紧内边距并留足文字宽度
         box.getStyleClass().add("entry-mode-box");
         box.setMaxWidth(96);
         box.setPrefWidth(96);
         // 默认形式：已配置则按配置；否则 metric 且可作进度条默认进度条，其余默认文字
         String savedMode = account.entryMode(e.key());
-        String selected = "文字";
+        String selected = textModeLabel();
         if (savedMode != null) {
-            selected = EntryFormat.MODE_BAR.equals(savedMode) ? "进度条" : "文字";
+            selected = EntryFormat.MODE_BAR.equals(savedMode) ? barModeLabel() : textModeLabel();
         } else if (e.isMetric() && e.barCapable()) {
-            selected = "进度条";
+            selected = barModeLabel();
         }
         box.setValue(selected);
         if (!e.barCapable()) {
-            box.getItems().remove("进度条");
-            box.setValue("文字");
+            box.getItems().remove(barModeLabel());
+            box.setValue(textModeLabel());
             box.setDisable(true);
-            box.setTooltip(new Tooltip("该条目无百分比数据，仅支持文字形式"));
+            box.setTooltip(new Tooltip(I18n.t("该条目无百分比数据，仅支持文字形式")));
         } else {
-            box.setTooltip(new Tooltip("进度条：以进度条显示剩余比例；文字：仅显示数值"));
+            box.setTooltip(new Tooltip(I18n.t("进度条：以进度条显示剩余比例；文字：仅显示数值")));
         }
         return box;
     }
@@ -245,7 +256,7 @@ final class DisplayEntriesDialog {
                                     boolean sortable,
                                     java.util.function.BiConsumer<Integer, Integer> swapAndRebuild) {
         body.getChildren().clear();
-        Label hint = new Label("提示：取消勾选的条目不会显示在卡片上" + (sortable ? "；上移/下移改变展示顺序。" : "。"));
+        Label hint = new Label(sortable ? I18n.t("提示：取消勾选的条目不会显示在卡片上；上移/下移改变展示顺序。") : I18n.t("提示：取消勾选的条目不会显示在卡片上。"));
         hint.getStyleClass().add("form-hint");
         hint.setWrapText(true);
         body.getChildren().add(hint);
@@ -269,7 +280,7 @@ final class DisplayEntriesDialog {
             dot.setMaxSize(8, 8);
             Label groupName = new Label(group);
             groupName.getStyleClass().add("metric-cap");
-            Label count = new Label(items.size() + " 条");
+            Label count = new Label(I18n.t("%d 条", items.size()));
             count.getStyleClass().add("detail-label");
             Region sp = new Region();
             HBox.setHgrow(sp, Priority.ALWAYS);
@@ -298,8 +309,8 @@ final class DisplayEntriesDialog {
             CheckBox cb = new CheckBox();
             cb.setSelected(true);
             ComboBox<String> box = new ComboBox<>();
-            box.getItems().addAll("进度条", "文字");
-            box.setValue("文字");
+            box.getItems().addAll(barModeLabel(), textModeLabel());
+            box.setValue(textModeLabel());
             row = new Row(e.key(), cb, box);
             rows.add(row);
         }
@@ -311,16 +322,16 @@ final class DisplayEntriesDialog {
         dot.setPrefSize(7, 7);
         dot.setMaxSize(7, 7);
 
-        Label name = new Label(e.label());
+        Label name = new Label(I18n.t(e.label()));
         name.getStyleClass().add("detail-label");
         name.setMaxWidth(150);
-        Tooltip.install(name, new Tooltip(e.label()));
-        Label value = new Label(TimeFormat.forDetail(e.label(), e.value()));
+        Tooltip.install(name, new Tooltip(I18n.t(e.label())));
+        Label value = new Label(I18n.t(TimeFormat.forDetail(e.label(), e.value())));
         value.getStyleClass().add("detail-value");
         value.setMaxWidth(200);
         value.setAlignment(Pos.CENTER_RIGHT);
         // 值可能被省略号截断：完整值放进悬浮提示
-        Tooltip.install(value, new Tooltip(TimeFormat.forDetail(e.label(), e.value())));
+        Tooltip.install(value, new Tooltip(I18n.t(TimeFormat.forDetail(e.label(), e.value()))));
 
         Region sp = new Region();
         HBox.setHgrow(sp, Priority.ALWAYS);
@@ -333,7 +344,7 @@ final class DisplayEntriesDialog {
             Button up = new Button("↑");
             up.getStyleClass().add("button-ghost");
             up.setCursor(Cursor.HAND);
-            up.setTooltip(new Tooltip("上移（提前展示）"));
+            up.setTooltip(new Tooltip(I18n.t("上移（提前展示）")));
             up.setOnAction(ev -> {
                 int i = rowIndexOf(rows, e.key());
                 swapAndRebuild.accept(i, i - 1);
@@ -341,7 +352,7 @@ final class DisplayEntriesDialog {
             Button down = new Button("↓");
             down.getStyleClass().add("button-ghost");
             down.setCursor(Cursor.HAND);
-            down.setTooltip(new Tooltip("下移（延后展示）"));
+            down.setTooltip(new Tooltip(I18n.t("下移（延后展示）")));
             down.setOnAction(ev -> {
                 int i = rowIndexOf(rows, e.key());
                 swapAndRebuild.accept(i, i + 1);

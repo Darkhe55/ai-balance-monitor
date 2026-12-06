@@ -1,5 +1,6 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -81,14 +82,14 @@ final class TimeFormat {
         if (seconds >= 3_600) {
             long hours = seconds / 3_600;
             long minutes = seconds % 3_600 / 60;
-            return minutes == 0 ? hours + "小时" : hours + "小时" + minutes + "分";
+            return minutes == 0 ? I18n.t("%d小时", hours) : I18n.t("%d小时%d分", hours, minutes);
         }
         if (seconds >= 60) {
             long minutes = seconds / 60;
             long rest = seconds % 60;
-            return rest == 0 ? minutes + "分" : minutes + "分" + rest + "秒";
+            return rest == 0 ? I18n.t("%d分", minutes) : I18n.t("%d分%d秒", minutes, rest);
         }
-        return seconds > 0 ? seconds + "秒" : "已重置";
+        return seconds > 0 ? I18n.t("%d秒", seconds) : I18n.t("已重置");
     }
 
     private static boolean isTimeLabel(String label) {

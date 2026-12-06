@@ -13,6 +13,8 @@
 .combo-box-popup,
 .settings-pane,
 .confirm-pane,
+.alert-pane,
+.aib-dialog,
 .picker-pane,
 .ball-root {
     -aib-bg: #F5F6F8;

@@ -1,5 +1,6 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
 import javafx.application.Platform;
 import javafx.scene.image.Image;
 
@@ -18,6 +19,8 @@ final class TrayManager {
 
     private volatile TrayIcon trayIcon;
     private volatile boolean installed;
+    private volatile MenuItem showItem;
+    private volatile MenuItem exitItem;
 
     /**
      * 安装托盘图标。
@@ -33,15 +36,17 @@ final class TrayManager {
                 return false;
             }
             PopupMenu menu = new PopupMenu();
-            MenuItem show = new MenuItem("显示完整界面");
+            MenuItem show = new MenuItem(I18n.t("显示完整界面"));
             show.addActionListener(e -> Platform.runLater(onShow));
-            MenuItem exit = new MenuItem("关闭软件");
+            MenuItem exit = new MenuItem(I18n.t("关闭软件"));
             exit.addActionListener(e -> Platform.runLater(onExit));
+            showItem = show;
+            exitItem = exit;
             menu.add(show);
             menu.addSeparator();
             menu.add(exit);
 
-            trayIcon = new TrayIcon(SvgIcon.toBufferedImage(iconImage), "AI 余额监控", menu);
+            trayIcon = new TrayIcon(SvgIcon.toBufferedImage(iconImage), I18n.t("AI 余额监控"), menu);
             trayIcon.setImageAutoSize(true);
             // 左键单击托盘图标：与"显示完整界面"同义（常见惯例，便于快速恢复）
             trayIcon.addMouseListener(new MouseAdapter() {
@@ -60,6 +65,25 @@ final class TrayManager {
             installed = false;
             return false;
         }
+    }
+
+    /** 语言切换时重设托盘菜单与提示文案（未安装托盘时静默忽略）。 */
+    void relabel() {
+        if (!installed || trayIcon == null) {
+            return;
+        }
+        java.awt.EventQueue.invokeLater(() -> {
+            if (!installed || trayIcon == null) {
+                return;
+            }
+            if (showItem != null) {
+                showItem.setLabel(I18n.t("显示完整界面"));
+            }
+            if (exitItem != null) {
+                exitItem.setLabel(I18n.t("关闭软件"));
+            }
+            trayIcon.setToolTip(I18n.t("AI 余额监控"));
+        });
     }
 
     /** 主题切换时更新托盘图标（未安装托盘时静默忽略）。 */

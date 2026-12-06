@@ -1,5 +1,6 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
 import com.aibalance.model.ProviderId;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -64,7 +65,7 @@ final class ProviderPickerDialog {
     private static Dialog<ProviderId> build(Window owner, ProviderId current, boolean light) {
         Dialog<ProviderId> dialog = new Dialog<>();
         dialog.initOwner(owner);
-        dialog.setTitle("选择服务商");
+        dialog.setTitle(I18n.t("选择服务商"));
         dialog.getDialogPane().getStylesheets().add(
                 SettingsDialog.class.getResource("/com/aibalance/ui/app.css").toExternalForm());
         if (light) {
@@ -73,7 +74,7 @@ final class ProviderPickerDialog {
         }
         dialog.getDialogPane().getStyleClass().add("picker-pane");
 
-        ButtonType cancelType = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType cancelType = new ButtonType(I18n.t("取消"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().add(cancelType);
 
         VBox sections = new VBox(18);
@@ -146,7 +147,7 @@ final class ProviderPickerDialog {
         b.setDisable(unsupported);
         if (unsupported) {
             // 置灰不可点击：优先展示厂商专属原因，否则用统一文案
-            b.setTooltip(new Tooltip(UNSUPPORTED_HINTS.getOrDefault(pid, UNSUPPORTED_HINT)));
+            b.setTooltip(new Tooltip(I18n.t(UNSUPPORTED_HINTS.getOrDefault(pid, UNSUPPORTED_HINT))));
         } else {
             b.setTooltip(new Tooltip(pid.getDescription()));
             b.setOnAction(e -> {

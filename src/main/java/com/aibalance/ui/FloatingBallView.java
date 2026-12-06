@@ -1,5 +1,7 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
+
 import com.aibalance.model.BalanceSnapshot;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -230,7 +232,7 @@ public final class FloatingBallView {
         // 存在合成白屏/白边问题（swapchain 与 owner 渲染上下文联动失败）。球窗口改为独立顶层窗口，
         // 任务栏不显示由 WinTrayHacks.hideBallFromTaskbar 剔除，系统托盘常驻不受影响。
         stage.setAlwaysOnTop(true);
-        stage.setTitle("AI 余额监控 · 悬浮球");
+        stage.setTitle(I18n.t("AI 余额监控 · 悬浮球"));
         stage.getIcons().addAll(SvgIcon.windowIcons(lightTheme));
 
         buildBall();
@@ -389,20 +391,28 @@ public final class FloatingBallView {
 
     // ------------------------------------------------------------ 面板模式
 
+    /** 面板固定文案控件（语言切换时由 {@link #relabel()} 重设文本）。 */
+    private Label panelTitle;
+    private Button restoreBtn;
+    private Button collapseBtn;
+
     private void buildPanel() {
         panelBox.getStyleClass().add("ball-panel");
         panelBox.setVisible(false);
         panelBox.setManaged(false);
 
-        Label title = new Label("AI 余额监控");
+        panelTitle = new Label(I18n.t("AI 余额监控"));
+        Label title = panelTitle;
         title.getStyleClass().add("ball-panel-title");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button restore = new Button("恢复主界面");
+        restoreBtn = new Button(I18n.t("恢复主界面"));
+        Button restore = restoreBtn;
         restore.getStyleClass().add("ball-panel-btn");
         restore.setOnAction(e -> restoreMain());
-        Button collapse = new Button("收起");
+        collapseBtn = new Button(I18n.t("收起"));
+        Button collapse = collapseBtn;
         collapse.getStyleClass().add("ball-panel-btn");
         collapse.setOnAction(e -> collapseToBall());
 
@@ -461,7 +471,24 @@ public final class FloatingBallView {
         animateSize(PANEL_WIDTH, panelH, x, y);
 
         refreshTicker.playFromStart();
-        panelTime.setText("更新于 " + TIME_FMT.format(Instant.now()));
+        panelTime.setText(I18n.t("更新于 ") + TIME_FMT.format(Instant.now()));
+    }
+
+    /** 语言切换后重绘悬浮球窗口标题与缩略面板文案（须在 FX 线程调用）。 */
+    public void relabel() {
+        stage.setTitle(I18n.t("AI 余额监控 · 悬浮球"));
+        if (panelTitle != null) {
+            panelTitle.setText(I18n.t("AI 余额监控"));
+        }
+        if (restoreBtn != null) {
+            restoreBtn.setText(I18n.t("恢复主界面"));
+        }
+        if (collapseBtn != null) {
+            collapseBtn.setText(I18n.t("收起"));
+        }
+        if (panelMode && stage.isShowing()) {
+            rebuildRows();
+        }
     }
 
     /** 如果面板处于展开状态，立即刷新一次数据（供外部自动刷新回调调用）。 */
@@ -545,7 +572,7 @@ public final class FloatingBallView {
         List<BallRow> rows = dataSupplier.get();
         rowsBox.getChildren().clear();
         if (rows.isEmpty()) {
-            Label none = new Label("暂无账户，请回到主界面添加");
+            Label none = new Label(I18n.t("暂无账户，请回到主界面添加"));
             none.getStyleClass().add("ball-row-none");
             none.setPadding(new Insets(10, 12, 10, 12));
             rowsBox.getChildren().add(none);
@@ -554,7 +581,7 @@ public final class FloatingBallView {
         for (BallRow r : rows) {
             rowsBox.getChildren().add(buildCell(r));
         }
-        panelTime.setText("更新于 " + TIME_FMT.format(Instant.now()));
+        panelTime.setText(I18n.t("更新于 ") + TIME_FMT.format(Instant.now()));
     }
 
     /** 账户单元格：账户主行 + （如有）各额度窗口子行。 */
@@ -655,7 +682,7 @@ public final class FloatingBallView {
 
     /** 单个额度窗口子行：窗口名 + 独立进度条 + 百分比 + 下次刷新时间（耗尽时红色脉动）。 */
     private HBox buildQuotaRow(QuotaRow q) {
-        Label lbl = new Label(q.label());
+        Label lbl = new Label(I18n.t(q.label()));
         lbl.getStyleClass().add("ball-quota-label");
         lbl.setMaxWidth(76);
 
@@ -674,7 +701,7 @@ public final class FloatingBallView {
         pctLabel.setMaxWidth(34);
 
         // 周/月额度重置在 1 天以上显示日期（11-28 20:00），需比原「HH:mm」更宽的文本区
-        Label reset = new Label(q.resetTime() == null ? "" : "下次刷新 " + q.resetTime());
+        Label reset = new Label(q.resetTime() == null ? "" : I18n.t("下次刷新 ") + q.resetTime());
         reset.getStyleClass().add("ball-quota-reset");
         reset.setMaxWidth(126);
 

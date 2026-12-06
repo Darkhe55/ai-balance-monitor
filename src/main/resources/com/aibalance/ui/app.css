@@ -733,24 +733,113 @@
     -fx-padding: 12 0 4 0;
 }
 
-/* 二次确认对话框（如删除账户）：与主界面同源的表面与文字层级 */
-.confirm-pane {
+/* ---------------- 弹层统一主题（Alert / Dialog 通用） ---------------- */
+/* Modena 皮肤自带白底、渐变头部条带与亮色位图图标：全部覆盖成主题表面色，
+   否则暗色主题下会出现一条突兀的亮带 */
+.aib-dialog {
     -fx-background-color: -aib-surface;
     -fx-border-color: -aib-border;
 }
 
-.confirm-pane .label {
-    -fx-text-fill: -aib-text-soft;
+.aib-dialog .header-panel {
+    -fx-background-color: -aib-surface;
+    -fx-padding: 18 22 2 22;
 }
 
-.confirm-pane .header-panel .label {
+.aib-dialog .header-panel .label {
+    -fx-font-family: "Geist SemiBold", "Microsoft YaHei UI", "Segoe UI";
+    -fx-font-size: 14.5px;
+    -fx-text-fill: -aib-text;
+}
+
+/* 隐藏 Modena 的亮色位图图标（问号/感叹号），由内容区自绘主题图标 */
+.aib-dialog .graphic-container {
+    -fx-opacity: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+
+.aib-dialog .button-bar .container {
+    -fx-padding: 8 0 4 0;
+    -fx-spacing: 8;
+}
+
+.aib-dialog .button {
+    -fx-min-width: 78;
+}
+
+/* 普通提示框（错误/警告）：正文用次级文字色 */
+.alert-pane .content .label {
+    -fx-text-fill: -aib-text-soft;
+    -fx-font-size: 12.5px;
+}
+
+/* ---------------- 危险操作按钮 ---------------- */
+.button-danger {
+    -fx-background-color: linear-gradient(to bottom, #E5484D, #C62F35);
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #A8262C;
+}
+
+.button-danger:hover {
+    -fx-background-color: linear-gradient(to bottom, #F0575C, #D63A40);
+}
+
+/* ---------------- 删除确认：层次化版式 ---------------- */
+/* 旧版用 Alert 默认的头部条带 + 正文区，两段高度接近、重点不突出；
+   新版改成「标题 → 目标账户（高亮卡片）→ 后果说明」的单一内容区 */
+.confirm-body {
+    -fx-padding: 20 22 4 22;
+    -fx-spacing: 14;
+    -fx-min-width: 380;
+}
+
+.confirm-icon {
+    -fx-background-color: rgba(248, 113, 113, 0.16);
+    -fx-background-radius: 999;
+}
+
+.confirm-icon-text {
+    -fx-text-fill: #F87171;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.confirm-title {
+    -fx-font-family: "Geist SemiBold", "Microsoft YaHei UI", "Segoe UI";
+    -fx-font-size: 16px;
+    -fx-text-fill: -aib-text;
+}
+
+.confirm-sub {
+    -fx-font-size: 12px;
+    -fx-text-fill: -aib-text-muted;
+}
+
+.confirm-target {
+    -fx-background-color: -aib-raised;
+    -fx-border-color: -aib-border-strong;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 10 12 10 12;
+}
+
+.confirm-target-name {
     -fx-font-family: "Geist SemiBold", "Microsoft YaHei UI", "Segoe UI";
     -fx-font-size: 14px;
     -fx-text-fill: -aib-text;
 }
 
-.confirm-pane .button-bar .container {
-    -fx-padding: 12 0 4 0;
+.confirm-target-provider {
+    -fx-font-size: 12px;
+    -fx-text-fill: -aib-text-muted;
+}
+
+.confirm-note {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -aib-text-soft;
 }
 
 .form-label {

@@ -5,6 +5,7 @@ import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
 import com.aibalance.service.BalanceMonitor;
 import com.aibalance.service.ConfigStore;
+import com.aibalance.i18n.I18n;
 import com.aibalance.service.HttpSupport;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -63,21 +64,25 @@ public final class MainView extends BorderPane {
     private final Map<String, AccountCard> cards = new HashMap<>();
     private final Label statusLabel = new Label();
     private final Label footerRight = new Label();
-    private final Button refreshButton = new Button("立即刷新");
+    private final Button refreshButton = new Button(I18n.t("立即刷新"));
     private final SpinnerIcon spinner = new SpinnerIcon();
-    private final Button settingsButton = new Button("设置");
-    private final Button addButton = new Button("+ 添加账户");
-    private final Button ballButton = new Button("悬浮球");
+    private final Button settingsButton = new Button(I18n.t("设置"));
+    private final Button addButton = new Button(I18n.t("+ 添加账户"));
+    private final Button ballButton = new Button(I18n.t("悬浮球"));
     private final Button themeToggle = new Button();
-    private final Button supportButton = new Button("爱发电支持");
+    private final Button supportButton = new Button(I18n.t("爱发电支持"));
     private final VBox emptyState = new VBox();
     private final Label refreshTimeLabel = new Label();
     /** 已停用账户区块：停用后卡片会移出主网格，这里保留重新启用的入口。 */
     private final VBox disabledSection = new VBox(8);
     private final VBox disabledList = new VBox(6);
     /** 空状态文案（账户全部停用时与「还没有账户」区分开）。 */
-    private final Label emptyTitle = new Label("还没有监控账户");
-    private final Label emptyHint = new Label("点击右上角「+ 添加账户」，接入你的 API Key 开始监控");
+    private final Label emptyTitle = new Label(I18n.t("还没有监控账户"));
+    private final Label emptyHint = new Label(I18n.t("点击右上角「+ 添加账户」，接入你的 API Key 开始监控"));
+    private final Label headerTitle = new Label(I18n.t("AI 余额监控"));
+    private final Label headerSubtitle =
+            new Label(I18n.t("实时掌握主流 AI 服务的 API 余额与用量配额"));
+    private final Label disabledTitle = new Label(I18n.t("已停用账户"));
 
     private FloatingBallView ballView;
 
@@ -102,7 +107,7 @@ public final class MainView extends BorderPane {
         this.http = http;
         this.lightTheme = lightTheme;
         this.cachedAccounts = new ArrayList<>(configStore.load().getAccounts());
-        this.themeToggle.setText(lightTheme ? "深色" : "浅色");
+        this.themeToggle.setText(lightTheme ? I18n.t("深色") : I18n.t("浅色"));
 
         buildHeader();
         buildBody();
@@ -174,24 +179,24 @@ public final class MainView extends BorderPane {
             Double percent;
             if (s == null) {
                 status = BalanceSnapshot.Status.NOT_CONFIGURED;
-                statusText = "未配置";
+                statusText = I18n.t("未配置");
                 percent = null;
             } else {
                 status = s.status();
                 percent = s.percent();
                 statusText = switch (s.status()) {
-                    case OK -> "在线";
-                    case UNAUTHORIZED -> "Key 无效";
-                    case TIMEOUT -> "请求超时";
-                    case ERROR -> "查询失败";
-                    default -> "未配置";
+                    case OK -> I18n.t("在线");
+                    case UNAUTHORIZED -> I18n.t("Key 无效");
+                    case TIMEOUT -> I18n.t("请求超时");
+                    case ERROR -> I18n.t("查询失败");
+                    default -> I18n.t("未配置");
                 };
             }
             String amountText;
             if (s == null || s.primaryAmount() == null) {
                 // 与主卡片一致：金额位固定显示「未获取」，状态位再区分未配置/失败，
                 // 避免同一行出现两次「未配置」
-                amountText = "未获取";
+                amountText = I18n.t("未获取");
             } else if ("tokens".equalsIgnoreCase(s.primaryCurrency())) {
                 amountText = String.format("%,d", s.primaryAmount().longValue()) + " tokens";
             } else {
@@ -289,11 +294,12 @@ public final class MainView extends BorderPane {
     }
 
     private static String ballCaption(BalanceSnapshot s) {
-        String label = s.primaryLabel();
-        String msg = s.message();
+        // 快照文案来自后端 provider 包：统一在显示层翻译，后端保持中文原文
+        String label = I18n.t(s.primaryLabel());
+        String msg = I18n.t(s.message());
         String base;
         if (label != null && !label.isBlank()) {
-            base = msg == null || msg.isBlank() ? label : label + "，" + msg;
+            base = msg == null || msg.isBlank() ? label : I18n.t("%s，%s", label, msg);
         } else {
             base = msg == null || msg.isBlank() ? "" : msg;
         }
@@ -303,9 +309,9 @@ public final class MainView extends BorderPane {
             if (sb.length() > 0) {
                 sb.append(" · ");
             }
-            sb.append(m.label()).append(" ");
+            sb.append(I18n.t(m.label())).append(" ");
             if (m.amount() == null) {
-                sb.append("未获取");
+                sb.append(I18n.t("未获取"));
             } else if ("tokens".equalsIgnoreCase(m.currency())) {
                 sb.append(String.format("%,d tokens", m.amount().longValue()));
             } else {
@@ -320,11 +326,9 @@ public final class MainView extends BorderPane {
 
     private void buildHeader() {
         VBox titleBox = new VBox(2);
-        Label title = new Label("AI 余额监控");
-        title.getStyleClass().add("app-title");
-        Label subtitle = new Label("实时掌握主流 AI 服务的 API 余额与用量配额");
-        subtitle.getStyleClass().add("app-subtitle");
-        titleBox.getChildren().addAll(title, subtitle);
+        headerTitle.getStyleClass().add("app-title");
+        headerSubtitle.getStyleClass().add("app-subtitle");
+        titleBox.getChildren().addAll(headerTitle, headerSubtitle);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -341,7 +345,8 @@ public final class MainView extends BorderPane {
         addButton.setOnAction(e -> openAddDialog());
 
         ballButton.getStyleClass().add("button-outline");
-        ballButton.setTooltip(new Tooltip("最小化主窗口为桌面悬浮球；点击悬浮球展开缩略面板，随时查看余额与额度"));
+        ballButton.setTooltip(new Tooltip(I18n.t(
+                "最小化主窗口为桌面悬浮球；点击悬浮球展开缩略面板，随时查看余额与额度")));
         ballButton.setOnAction(e -> {
             if (ballView != null) {
                 ballView.enterFloating();
@@ -349,11 +354,12 @@ public final class MainView extends BorderPane {
         });
 
         settingsButton.getStyleClass().add("button-ghost");
-        settingsButton.setTooltip(new Tooltip("全局设置：自动刷新开关、刷新间隔、网络模式（跟随系统/直连）、悬浮球自动收回"));
+        settingsButton.setTooltip(new Tooltip(I18n.t(
+                "全局设置：自动刷新开关、刷新间隔、网络模式（跟随系统/直连）、悬浮球自动收回")));
         settingsButton.setOnAction(e -> openPreferences());
 
         themeToggle.getStyleClass().add("theme-toggle");
-        themeToggle.setTooltip(new Tooltip("切换明暗模式"));
+        themeToggle.setTooltip(new Tooltip(I18n.t("切换明暗模式")));
         themeToggle.setOnAction(e -> toggleTheme());
 
         HBox controls = new HBox(8, spinnerWrap, settingsButton,
@@ -497,7 +503,7 @@ public final class MainView extends BorderPane {
         HBox.setHgrow(refreshTimeLabel, Priority.ALWAYS);
 
         supportButton.getStyleClass().add("button-primary");
-        supportButton.setTooltip(new Tooltip("喜欢这个工具？欢迎到爱发电支持作者，让项目持续更新"));
+        supportButton.setTooltip(new Tooltip(I18n.t("喜欢这个工具？欢迎到爱发电支持作者，让项目持续更新")));
         supportButton.setOnAction(e -> openSupportUrl());
 
         HBox footer = new HBox(20, statusLabel, refreshTimeLabel, footerRight, supportButton);
@@ -515,7 +521,7 @@ public final class MainView extends BorderPane {
             }
             Desktop.getDesktop().browse(URI.create(SUPPORT_URL));
         } catch (IOException ex) {
-            Tooltip tip = new Tooltip("无法打开浏览器：请手动访问 " + SUPPORT_URL);
+            Tooltip tip = new Tooltip(I18n.t("无法打开浏览器：请手动访问 ") + SUPPORT_URL);
             javafx.geometry.Point2D p = supportButton.localToScreen(0, 0);
             if (p != null) {
                 tip.show(supportButton, p.getX(), p.getY() + supportButton.getHeight());
@@ -629,11 +635,10 @@ public final class MainView extends BorderPane {
 
     /** 构建「已停用账户」区块（仅在存在停用账户时可见）。 */
     private void buildDisabledSection() {
-        Label title = new Label("已停用账户");
-        title.getStyleClass().add("disabled-section-title");
+        disabledTitle.getStyleClass().add("disabled-section-title");
         disabledList.getStyleClass().add("disabled-list");
         disabledSection.getStyleClass().add("disabled-section");
-        disabledSection.getChildren().addAll(title, disabledList);
+        disabledSection.getChildren().addAll(disabledTitle, disabledList);
         disabledSection.setVisible(false);
         disabledSection.setManaged(false);
     }
@@ -679,9 +684,9 @@ public final class MainView extends BorderPane {
         Label provider = new Label(acc.getProviderId().getDisplayName());
         provider.getStyleClass().add("disabled-provider");
 
-        Button enable = new Button("启用");
+        Button enable = new Button(I18n.t("启用"));
         enable.getStyleClass().add("button-outline");
-        enable.setTooltip(new Tooltip("重新启用该账户，恢复余额与配额监控"));
+        enable.setTooltip(new Tooltip(I18n.t("重新启用该账户，恢复余额与配额监控")));
         enable.setOnAction(e -> enableAccount(acc));
 
         Region spacer = new Region();
@@ -725,11 +730,12 @@ public final class MainView extends BorderPane {
         // 账户全部停用时不能说「还没有监控账户」：账号还在，只是被停用了，
         // 空状态要指向「已停用账户」里的重新启用入口。
         if (hasDisabled) {
-            emptyTitle.setText("所有账户都已停用");
-            emptyHint.setText("在上方「已停用账户」中点击「启用」恢复监控；也可以点击右上角「+ 添加账户」接入新的 API Key");
+            emptyTitle.setText(I18n.t("所有账户都已停用"));
+            emptyHint.setText(I18n.t(
+                    "在上方「已停用账户」中点击「启用」恢复监控；也可以点击右上角「+ 添加账户」接入新的 API Key"));
         } else {
-            emptyTitle.setText("还没有监控账户");
-            emptyHint.setText("点击右上角「+ 添加账户」，接入你的 API Key 开始监控");
+            emptyTitle.setText(I18n.t("还没有监控账户"));
+            emptyHint.setText(I18n.t("点击右上角「+ 添加账户」，接入你的 API Key 开始监控"));
         }
         if (emptyState.isVisible() == show) {
             return;
@@ -787,12 +793,12 @@ public final class MainView extends BorderPane {
         // 其余（未取到快照 / 未配置）都算未配置，保证三项之和等于账户总数
         long unset = enabledIds.size() - ok - bad;
         long total = enabledIds.size();
-        statusLabel.setText(String.format("共 %d 个账户，正常 %d，异常 %d，未配置 %d",
+        statusLabel.setText(I18n.t("共 %d 个账户，正常 %d，异常 %d，未配置 %d",
                 total, ok, bad, unset));
 
         long last = monitor.lastRefreshAt();
-        footerRight.setText(last == 0 ? "尚未刷新"
-                : "最近刷新 " + TIME_FMT.format(Instant.ofEpochMilli(last)));
+        footerRight.setText(last == 0 ? I18n.t("尚未刷新")
+                : I18n.t("最近刷新 ") + TIME_FMT.format(Instant.ofEpochMilli(last)));
     }
 
     private void startCountdown() {
@@ -800,13 +806,13 @@ public final class MainView extends BorderPane {
             long iv = monitor.refreshIntervalSeconds();
             long now = System.currentTimeMillis();
             if (monitor.lastRefreshAt() == 0) {
-                refreshTimeLabel.setText("等待首次刷新…");
+                refreshTimeLabel.setText(I18n.t("等待首次刷新…"));
             } else if (iv <= 0) {
-                refreshTimeLabel.setText("自动刷新已关闭（手动模式）");
+                refreshTimeLabel.setText(I18n.t("自动刷新已关闭（手动模式）"));
             } else {
                 long next = nextRefreshEpoch;
                 long remain = Math.max(0, (next - now) / 1000);
-                refreshTimeLabel.setText("下次刷新 " + remain + " 秒后");
+                refreshTimeLabel.setText(I18n.t("下次刷新 %d 秒后", remain));
             }
         }));
         countdown.setCycleCount(Timeline.INDEFINITE);
@@ -881,37 +887,83 @@ public final class MainView extends BorderPane {
         persist();
     }
 
-    /** 删除账户的二次确认对话框（带主题样式，返回是否确认删除）。 */
+    /** 删除账户的二次确认对话框（统一主题 + 层次化版式，返回是否确认删除）。 */
     private boolean confirmDelete(AccountConfig cfg) {
         javafx.stage.Window win = getScene() == null ? null : getScene().getWindow();
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         if (win != null) {
             alert.initOwner(win);
         }
-        alert.setTitle("删除账户");
-        alert.setHeaderText("确认删除「" + cfg.getName() + "」？");
-        alert.setContentText("该账户的 API Key 将从本机移除，且无法撤销。");
-        // 内容标签默认不换行：文案稍长就被样式表截成省略号，这里按文本定位到它，
-        // 强制换行并限宽，让确认信息完整可读
-        for (Node n : alert.getDialogPane().lookupAll(".label")) {
-            if (n instanceof Label contentLabel && contentLabel.getText() != null
-                    && contentLabel.getText().startsWith("该账户的 API Key")) {
-                contentLabel.setWrapText(true);
-                contentLabel.setMaxWidth(320);
-            }
-        }
-        ButtonType okType = new ButtonType("删除", ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancelType = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.setTitle(I18n.t("删除账户"));
+        // 不用 Alert 默认的「头部条带 + 正文区」两段式布局：两段高度接近，
+        // 视觉上被平均切分，删的是哪个账户、后果是什么都不突出。
+        // 改为单一内容区自绘层次：标题 → 目标账户（高亮卡片）→ 后果说明。
+        alert.setHeaderText(null);
+        alert.setContentText(null);
+        alert.getDialogPane().setContent(buildDeleteConfirmContent(cfg));
+        ButtonType okType = new ButtonType(I18n.t("删除"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType(I18n.t("取消"), ButtonBar.ButtonData.CANCEL_CLOSE);
         alert.getDialogPane().getButtonTypes().setAll(okType, cancelType);
-        // 弹层是独立场景，默认走 Modena 皮肤：显式挂上与主界面一致的样式表
-        alert.getDialogPane().getStylesheets().add(
-                MainView.class.getResource("/com/aibalance/ui/app.css").toExternalForm());
-        if (lightTheme) {
-            alert.getDialogPane().getStylesheets().add(
-                    MainView.class.getResource("/com/aibalance/ui/theme-light.css").toExternalForm());
+        DialogTheme.apply(alert.getDialogPane(), lightTheme, "confirm-pane");
+        // 危险操作用警示色按钮，取消用弱化样式：一眼能看出哪个按钮会真的删
+        Button okBtn = (Button) alert.getDialogPane().lookupButton(okType);
+        if (okBtn != null) {
+            okBtn.getStyleClass().add("button-danger");
         }
-        alert.getDialogPane().getStyleClass().add("confirm-pane");
+        Button cancelBtn = (Button) alert.getDialogPane().lookupButton(cancelType);
+        if (cancelBtn != null) {
+            cancelBtn.getStyleClass().add("button-ghost");
+        }
         return alert.showAndWait().orElse(cancelType) == okType;
+    }
+
+    /**
+     * 删除确认的内容区：警示图标 + 标题 → 目标账户高亮卡片 → 后果说明。
+     *
+     * <p>把「删的是谁」放在视觉重心（带品牌色圆点的卡片），后果说明退为次级文字，
+     * 避免旧版三段等高、找不到重点的问题。
+     */
+    private Node buildDeleteConfirmContent(AccountConfig cfg) {
+        Label bang = new Label("!");
+        bang.getStyleClass().add("confirm-icon-text");
+        StackPane icon = new StackPane(bang);
+        icon.getStyleClass().add("confirm-icon");
+        icon.setMinSize(30, 30);
+        icon.setPrefSize(30, 30);
+        icon.setMaxSize(30, 30);
+
+        Label title = new Label(I18n.t("删除账户"));
+        title.getStyleClass().add("confirm-title");
+        Label sub = new Label(I18n.t("此操作无法撤销"));
+        sub.getStyleClass().add("confirm-sub");
+        VBox headText = new VBox(2, title, sub);
+        HBox head = new HBox(12, icon, headText);
+        head.setAlignment(Pos.CENTER_LEFT);
+
+        Region dot = new Region();
+        dot.getStyleClass().add("brand-dot");
+        dot.setStyle("-fx-background-color: " + cfg.getProviderId().getBrandColor() + ";");
+        dot.setMinSize(8, 8);
+        dot.setPrefSize(8, 8);
+        dot.setMaxSize(8, 8);
+        Label name = new Label(cfg.getName());
+        name.getStyleClass().add("confirm-target-name");
+        Label provider = new Label(cfg.getProviderId().getDisplayName());
+        provider.getStyleClass().add("confirm-target-provider");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox target = new HBox(8, dot, name, provider, spacer);
+        target.setAlignment(Pos.CENTER_LEFT);
+        target.getStyleClass().add("confirm-target");
+
+        Label note = new Label(I18n.t("该账户的 API Key 将从本机移除，余额与配额监控同时停止。"));
+        note.getStyleClass().add("confirm-note");
+        note.setWrapText(true);
+        note.setMaxWidth(360);
+
+        VBox body = new VBox(14, head, target, note);
+        body.getStyleClass().add("confirm-body");
+        return body;
     }
 
     private void refreshOne(AccountConfig cfg) {
@@ -933,7 +985,7 @@ public final class MainView extends BorderPane {
     /** 切换明暗主题：更新样式表与持久化配置（悬浮球同步跟随）。 */
     private void toggleTheme() {
         lightTheme = !lightTheme;
-        themeToggle.setText(lightTheme ? "深色" : "浅色");
+        themeToggle.setText(lightTheme ? I18n.t("深色") : I18n.t("浅色"));
         Scene scene = getScene();
         if (scene != null) {
             String lightCss = Objects.requireNonNull(
@@ -972,6 +1024,35 @@ public final class MainView extends BorderPane {
         }
     }
 
+    /**
+     * 语言切换后重绘全部界面文案（由 {@link I18n} 的监听回调触发，须在 FX 线程调用）。
+     *
+     * <p>账户卡片在构造时取译文，因此这里清空卡片缓存并整体重建；
+     * 其余固定控件直接重设文本与悬浮提示。
+     */
+    public void relabel() {
+        headerTitle.setText(I18n.t("AI 余额监控"));
+        headerSubtitle.setText(I18n.t("实时掌握主流 AI 服务的 API 余额与用量配额"));
+        refreshButton.setText(I18n.t("立即刷新"));
+        settingsButton.setText(I18n.t("设置"));
+        addButton.setText(I18n.t("+ 添加账户"));
+        ballButton.setText(I18n.t("悬浮球"));
+        supportButton.setText(I18n.t("爱发电支持"));
+        themeToggle.setText(lightTheme ? I18n.t("深色") : I18n.t("浅色"));
+        ballButton.setTooltip(new Tooltip(I18n.t(
+                "最小化主窗口为桌面悬浮球；点击悬浮球展开缩略面板，随时查看余额与额度")));
+        settingsButton.setTooltip(new Tooltip(I18n.t(
+                "全局设置：自动刷新开关、刷新间隔、网络模式（跟随系统/直连）、悬浮球自动收回")));
+        themeToggle.setTooltip(new Tooltip(I18n.t("切换明暗模式")));
+        supportButton.setTooltip(new Tooltip(I18n.t("喜欢这个工具？欢迎到爱发电支持作者，让项目持续更新")));
+        disabledTitle.setText(I18n.t("已停用账户"));
+        // 卡片文案在构造时取译文：整体重建才能换语言
+        cards.clear();
+        cardsPane.getChildren().clear();
+        updateCards();
+        refreshStatusBar();
+    }
+
     // ---------------------------------------------------------- interval
 
     private void applyPrefsToControls() {
@@ -986,7 +1067,8 @@ public final class MainView extends BorderPane {
                 monitor.refreshIntervalSeconds() > 0,
                 (int) monitor.refreshIntervalSeconds(),
                 http.proxyMode(),
-                cfg.isAutoCollapseBall());
+                cfg.isAutoCollapseBall(),
+                I18n.language());
         PreferencesDialog.show(win, current, lightTheme, this::applyPreferences);
     }
 
@@ -998,7 +1080,8 @@ public final class MainView extends BorderPane {
                 monitor.refreshIntervalSeconds() > 0,
                 (int) monitor.refreshIntervalSeconds(),
                 http.proxyMode(),
-                cfg.isAutoCollapseBall());
+                cfg.isAutoCollapseBall(),
+                I18n.language());
         PreferencesDialog.showNonBlocking(win, current, lightTheme, this::applyPreferences);
     }
 
@@ -1015,6 +1098,11 @@ public final class MainView extends BorderPane {
         saved.setProxyMode(p.proxyMode);
         saved.setAutoCollapseBall(p.autoCollapseBall);
         configStore.save(saved);
+        if (p.language != null && !p.language.equals(I18n.language())) {
+            // 先落盘再切换：I18n 监听者会立即重绘主界面、悬浮球、窗口标题与托盘
+            UiStateStore.saveLanguage(configStore.configFile().getParent(), p.language);
+            I18n.setLanguage(p.language);
+        }
         refreshNow();
     }
 

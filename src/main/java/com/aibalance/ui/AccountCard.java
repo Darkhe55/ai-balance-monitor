@@ -1,5 +1,7 @@
 package com.aibalance.ui;
 
+import com.aibalance.i18n.I18n;
+
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
@@ -111,14 +113,14 @@ public final class AccountCard extends VBox {
 
         billingTag.getStyleClass().add("billing-tag");
         billingTag.setTooltip(new javafx.scene.control.Tooltip(
-                "计费形态：" + account.effectiveBillingMode().getLabel()
-                        + "（" + account.effectiveBillingMode().getDescription() + "）"));
+                I18n.t("计费形态：%s（%s）", account.effectiveBillingMode().getLabel(),
+                        account.effectiveBillingMode().getDescription())));
         billingTag.setText(account.effectiveBillingMode().getLabel());
 
         Button menu = new Button("⋯");
         menu.getStyleClass().add("card-menu");
         menu.setCursor(Cursor.HAND);
-        menu.setTooltip(new javafx.scene.control.Tooltip("更多操作（立即刷新 / 编辑 / 删除等）"));
+        menu.setTooltip(new javafx.scene.control.Tooltip(I18n.t("更多操作（立即刷新 / 编辑 / 删除等）")));
         menu.setOnAction(e -> showMenu(menu));
 
         Region spacer = new Region();
@@ -205,28 +207,28 @@ public final class AccountCard extends VBox {
         switch (snap.status()) {
             case OK -> {
                 statusPill.getStyleClass().add("badge-ok");
-                statusText.setText("在线");
+                statusText.setText(I18n.t("在线"));
             }
             case UNAUTHORIZED -> {
                 statusPill.getStyleClass().add("badge-warn");
-                statusText.setText("Key 无效");
+                statusText.setText(I18n.t("Key 无效"));
             }
             case TIMEOUT -> {
                 statusPill.getStyleClass().add("badge-err");
-                statusText.setText("请求超时");
+                statusText.setText(I18n.t("请求超时"));
             }
             case ERROR -> {
                 statusPill.getStyleClass().add("badge-err");
-                statusText.setText("查询失败");
+                statusText.setText(I18n.t("查询失败"));
             }
             default -> {
                 statusPill.getStyleClass().add("badge-muted");
-                statusText.setText("未配置");
+                statusText.setText(I18n.t("未配置"));
             }
         }
 
         if (snap.primaryAmount() == null) {
-            amountValue.setText("未获取");
+            amountValue.setText(I18n.t("未获取"));
             amountCurrency.setText("");
         } else {
             String cur = snap.primaryCurrency();
@@ -252,10 +254,11 @@ public final class AccountCard extends VBox {
             if (EntryFormat.detailWantsBar(account.getEntryModes(), line.key(), line.value())) {
                 detailsBox.getChildren().add(buildDetailBarRow(line));
             } else {
-                Label label = new Label(line.label());
+                // 标签与值来自后端 provider 包：匹配逻辑用原文，显示时再翻译
+                Label label = new Label(I18n.t(line.label()));
                 label.getStyleClass().add("detail-label");
                 // 主界面时间统一为本地绝对时间（如 11-23 08:00），避免直接暴露 ISO/epoch
-                Label value = new Label(TimeFormat.forDetail(line.label(), line.value()));
+                Label value = new Label(I18n.t(TimeFormat.forDetail(line.label(), line.value())));
                 value.getStyleClass().add("detail-value");
                 value.setMaxWidth(200);
                 value.setWrapText(true);
@@ -267,12 +270,12 @@ public final class AccountCard extends VBox {
             }
         }
         if (details.isEmpty()) {
-            Label none = new Label("暂无明细");
+            Label none = new Label(I18n.t("暂无明细"));
             none.getStyleClass().add("detail-label");
             detailsBox.getChildren().add(none);
         }
 
-        updatedLabel.setText("更新于 " + TIME_FMT.format(snap.fetchedAt()));
+        updatedLabel.setText(I18n.t("更新于 ") + TIME_FMT.format(snap.fetchedAt()));
 
         // 内容更新缓和过渡：明细与金额轻微淡入（不打断刷新节奏）
         javafx.animation.FadeTransition ft =
@@ -307,7 +310,7 @@ public final class AccountCard extends VBox {
 
             Label cap = new Label(m.capability().getLabel());
             cap.getStyleClass().add("metric-cap");
-            Label lab = new Label(m.label());
+            Label lab = new Label(I18n.t(m.label()));
             lab.getStyleClass().add("detail-label");
             lab.setMaxWidth(150);
             lab.setWrapText(true);
@@ -341,12 +344,11 @@ public final class AccountCard extends VBox {
                 }
                 track.getChildren().add(fill);
                 javafx.scene.control.Tooltip.install(track,
-                        new javafx.scene.control.Tooltip(m.label() + " 剩余 "
-                                + String.format("%.0f%%", m.percent())));
+                        new javafx.scene.control.Tooltip(I18n.t("%s 剩余 %.0f%%", I18n.t(m.label()), m.percent())));
                 block.getChildren().add(track);
             }
             if (m.note() != null && !m.note().isBlank()) {
-                Label note = new Label(m.note());
+                Label note = new Label(I18n.t(m.note()));
                 note.getStyleClass().add("detail-label");
                 note.setWrapText(true);
                 note.maxWidthProperty().bind(card.widthProperty().subtract(34));
@@ -361,7 +363,7 @@ public final class AccountCard extends VBox {
     /** 明细进度条行：标签 + 固定宽度小进度条 + 剩余百分比（完整值作为 tooltip）。 */
     private HBox buildDetailBarRow(BalanceSnapshot.DetailLine line) {
         Double pct = EntryFormat.parseRemainPercent(line.value());
-        Label label = new Label(line.label());
+        Label label = new Label(I18n.t(line.label()));
         label.getStyleClass().add("detail-label");
         label.setMaxWidth(150);
         label.setWrapText(true);
@@ -385,7 +387,7 @@ public final class AccountCard extends VBox {
             }
             track.getChildren().add(fill);
             javafx.scene.control.Tooltip.install(track,
-                    new javafx.scene.control.Tooltip(line.label() + " " + line.value()));
+                    new javafx.scene.control.Tooltip(I18n.t(line.label()) + " " + line.value()));
         }
 
         Label pctLabel = new Label(pct == null ? "" : String.format("%.0f%%", pct));
@@ -402,7 +404,7 @@ public final class AccountCard extends VBox {
 
     private String formatMetric(BalanceSnapshot.MetricBlock m) {
         if (m.amount() == null) {
-            return "未获取";
+            return I18n.t("未获取");
         }
         String cur = m.currency();
         if ("tokens".equalsIgnoreCase(cur)) {
@@ -472,10 +474,11 @@ public final class AccountCard extends VBox {
     }
 
     private String buildCaption(BalanceSnapshot snap) {
-        String label = snap.primaryLabel();
-        String msg = snap.message();
+        // 快照文案来自后端 provider 包：统一在显示层翻译，后端保持中文原文
+        String label = I18n.t(snap.primaryLabel());
+        String msg = I18n.t(snap.message());
         if (label != null && !label.isBlank()) {
-            return msg == null || msg.isBlank() ? label : label + "，" + msg;
+            return msg == null || msg.isBlank() ? label : I18n.t("%s，%s", label, msg);
         }
         return msg == null || msg.isBlank() ? "" : msg;
     }
@@ -495,11 +498,11 @@ public final class AccountCard extends VBox {
         quotaTrack.setManaged(true);
         // 主进度条悬停文本带上快照的主标签与说明（如"5 小时窗口剩余"），
         // 避免只写"额度/剩余"让用户误以为代表总额度
-        String tipLabel = snap.primaryLabel();
-        String tipMsg = snap.message();
+        String tipLabel = I18n.t(snap.primaryLabel());
+        String tipMsg = I18n.t(snap.message());
         String tip = (tipLabel == null || tipLabel.isBlank())
-                ? (tipMsg == null || tipMsg.isBlank() ? "剩余额度" : tipMsg)
-                : (tipMsg == null || tipMsg.isBlank() ? tipLabel : tipLabel + "，" + tipMsg);
+                ? (tipMsg == null || tipMsg.isBlank() ? I18n.t("剩余额度") : tipMsg)
+                : (tipMsg == null || tipMsg.isBlank() ? tipLabel : I18n.t("%s，%s", tipLabel, tipMsg));
         javafx.scene.control.Tooltip.install(quotaTrack,
                 new javafx.scene.control.Tooltip(String.format("%s %.0f%%", tip, pct)));
         boolean exhausted = pct <= 0.5;
@@ -555,15 +558,15 @@ public final class AccountCard extends VBox {
 
     private void showMenu(Button anchor) {
         ContextMenu menu = new ContextMenu();
-        MenuItem refresh = new MenuItem("立即刷新");
+        MenuItem refresh = new MenuItem(I18n.t("立即刷新"));
         refresh.setOnAction(e -> onRefresh.accept(account));
-        MenuItem entries = new MenuItem("展示条目…");
+        MenuItem entries = new MenuItem(I18n.t("展示条目…"));
         entries.setOnAction(e -> showEntriesDialog());
-        MenuItem edit = new MenuItem("编辑账户");
+        MenuItem edit = new MenuItem(I18n.t("编辑账户"));
         edit.setOnAction(e -> onEdit.accept(account));
-        MenuItem del = new MenuItem("删除账户");
+        MenuItem del = new MenuItem(I18n.t("删除账户"));
         del.setOnAction(e -> onDelete.accept(account));
-        MenuItem toggle = new MenuItem(account.isEnabled() ? "停用账户" : "启用账户");
+        MenuItem toggle = new MenuItem(account.isEnabled() ? I18n.t("停用账户") : I18n.t("启用账户"));
         // 停用/启用是即时操作：直接交给 MainView 生效并落盘，
         // 不再借「编辑账户」对话框二次确认，避免「没点保存就不生效」的歧义
         toggle.setOnAction(e -> onToggle.accept(account));

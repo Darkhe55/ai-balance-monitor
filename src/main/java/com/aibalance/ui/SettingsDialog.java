@@ -1,6 +1,7 @@
 package com.aibalance.ui;
 
 import com.aibalance.auth.GeminiOAuth;
+import com.aibalance.i18n.I18n;
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BillingMode;
 import com.aibalance.model.ProviderId;
@@ -69,9 +70,10 @@ final class SettingsDialog {
     }
 
     private static Dialog<AccountConfig> build(Form f, Window owner, boolean light) {
+        f.light = light;
         Dialog<AccountConfig> dialog = new Dialog<>();
         dialog.initOwner(owner);
-        dialog.setTitle(f.editing ? "编辑账户" : "添加账户");
+        dialog.setTitle(f.editing ? I18n.t("编辑账户") : I18n.t("添加账户"));
         dialog.getDialogPane().getStylesheets().add(
                 SettingsDialog.class.getResource("/com/aibalance/ui/app.css").toExternalForm());
         if (light) {
@@ -80,8 +82,8 @@ final class SettingsDialog {
         }
         dialog.getDialogPane().getStyleClass().add("settings-pane");
 
-        ButtonType saveType = new ButtonType("保存", ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancelType = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType saveType = new ButtonType(I18n.t("保存"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType(I18n.t("取消"), ButtonBar.ButtonData.CANCEL_CLOSE);
         dialog.getDialogPane().getButtonTypes().addAll(saveType, cancelType);
 
         GridPane grid = new GridPane();
@@ -100,12 +102,12 @@ final class SettingsDialog {
 
         int row = 0;
 
-        Label l1 = new Label("服务");
+        Label l1 = new Label(I18n.t("服务"));
         l1.getStyleClass().add("form-label");
         f.providerButton.getStyleClass().add("provider-picker");
         f.providerButton.setMaxWidth(Double.MAX_VALUE);
         f.providerButton.setCursor(Cursor.HAND);
-        f.providerButton.setTooltip(new Tooltip("从图标网格中选择服务商（国内 / 海外 / 第三方）"));
+        f.providerButton.setTooltip(new Tooltip(I18n.t("从图标网格中选择服务商（国内 / 海外 / 第三方）")));
         f.providerButton.setOnAction(e -> {
             Optional<ProviderId> picked = ProviderPickerDialog.show(
                     f.providerButton.getScene().getWindow(), f.providerValue, light);
@@ -119,16 +121,16 @@ final class SettingsDialog {
         grid.add(l1, 0, row);
         grid.add(f.providerButton, 1, row++);
 
-        Label l2 = new Label("名称");
+        Label l2 = new Label(I18n.t("名称"));
         l2.getStyleClass().add("form-label");
-        f.name.setPromptText("例如：" + (f.providerValue == null ? "" : f.providerValue.getNamePrompt()));
+        f.name.setPromptText(I18n.t("例如：%s", f.providerValue == null ? "" : f.providerValue.getNamePrompt()));
         grid.add(l2, 0, row);
         grid.add(f.name, 1, row++);
 
         Label l3 = new Label("API Key");
         l3.getStyleClass().add("form-label");
         f.keyLabel = l3;
-        f.pf.setPromptText("sk-…（仅保存在本机）");
+        f.pf.setPromptText(I18n.t("sk-…（仅保存在本机）"));
         f.pf.setMaxWidth(Double.MAX_VALUE);
         f.tf.setPromptText(f.pf.getPromptText());
         f.tf.setMaxWidth(Double.MAX_VALUE);
@@ -137,10 +139,10 @@ final class SettingsDialog {
         f.pf.setManaged(true);
         f.tf.setVisible(false);
         f.tf.setManaged(false);
-        Button reveal = new Button("显示");
+        Button reveal = new Button(I18n.t("显示"));
         reveal.getStyleClass().add("button-ghost");
         reveal.setCursor(Cursor.HAND);
-        reveal.setTooltip(new Tooltip("切换凭证明文与掩码显示（凭证始终仅保存在本机）"));
+        reveal.setTooltip(new Tooltip(I18n.t("切换凭证明文与掩码显示（凭证始终仅保存在本机）")));
         reveal.setOnAction(e -> f.toggleReveal(reveal));
         StackPane keyStack = new StackPane(f.pf, f.tf);
         keyStack.setAlignment(Pos.CENTER_LEFT);
@@ -160,10 +162,10 @@ final class SettingsDialog {
         f.spf.setManaged(true);
         f.stf.setVisible(false);
         f.stf.setManaged(false);
-        Button revealSecret = new Button("显示");
+        Button revealSecret = new Button(I18n.t("显示"));
         revealSecret.getStyleClass().add("button-ghost");
         revealSecret.setCursor(Cursor.HAND);
-        revealSecret.setTooltip(new Tooltip("切换凭证明文与掩码显示（始终仅保存在本机）"));
+        revealSecret.setTooltip(new Tooltip(I18n.t("切换凭证明文与掩码显示（始终仅保存在本机）")));
         revealSecret.setOnAction(e -> f.toggleRevealSecret(revealSecret));
         StackPane secretStack = new StackPane(f.spf, f.stf);
         secretStack.setAlignment(Pos.CENTER_LEFT);
@@ -177,13 +179,13 @@ final class SettingsDialog {
         grid.add(secretBox, 1, row++);
 
         // Gemini Cloud 账单专用：浏览器 OAuth 一键授权（自动填充 Access Token + Refresh Token）
-        Label lOauth = new Label("OAuth 授权");
+        Label lOauth = new Label(I18n.t("OAuth 授权"));
         lOauth.getStyleClass().add("form-label");
         f.oauthButton.getStyleClass().add("button-primary");
         f.oauthButton.setMaxWidth(Double.MAX_VALUE);
         f.oauthButton.setCursor(Cursor.HAND);
-        f.oauthButton.setTooltip(new Tooltip("打开 Google 授权页登录账号，自动填充访问令牌与刷新令牌。"
-                + "需先开通 Billing Budget API。自定义 Client 可在「附加参数」填 client_id=xxx; client_secret=xxx。"));
+        f.oauthButton.setTooltip(new Tooltip(I18n.t("打开 Google 授权页登录账号，自动填充访问令牌与刷新令牌。"
+                + "需先开通 Billing Budget API。自定义 Client 可在「附加参数」填 client_id=xxx; client_secret=xxx。")));
         f.oauthButton.setOnAction(e -> f.startOAuth());
         f.oauthLabel = lOauth;
         f.oauthButton.setVisible(false);
@@ -202,7 +204,7 @@ final class SettingsDialog {
         f.baseUrlLabel = l4;
 
         // 附加参数：仅需额外参数的厂商（xAI 的 team_id=xxx）显示
-        Label lExtra = new Label("附加参数");
+        Label lExtra = new Label(I18n.t("附加参数"));
         lExtra.getStyleClass().add("form-label");
         f.extraParams.setMaxWidth(Double.MAX_VALUE);
         f.extraParams.setPromptText("team_id=xxx; key=value");
@@ -213,7 +215,7 @@ final class SettingsDialog {
         f.extraParams.setManaged(false);
 
         // Qoder 专用：org_id 和 member_id 独立输入框
-        Label lOrgId = new Label("组织 ID");
+        Label lOrgId = new Label(I18n.t("组织 ID"));
         lOrgId.getStyleClass().add("form-label");
         f.orgIdField.setMaxWidth(Double.MAX_VALUE);
         f.orgIdField.setPromptText("org_xxx");
@@ -223,7 +225,7 @@ final class SettingsDialog {
         f.orgIdField.setVisible(false);
         f.orgIdField.setManaged(false);
 
-        Label lMemberId = new Label("成员 ID");
+        Label lMemberId = new Label(I18n.t("成员 ID"));
         lMemberId.getStyleClass().add("form-label");
         f.memberIdField.setMaxWidth(Double.MAX_VALUE);
         f.memberIdField.setPromptText("member_xxx");
@@ -233,7 +235,7 @@ final class SettingsDialog {
         f.memberIdField.setVisible(false);
         f.memberIdField.setManaged(false);
 
-        Label lBilling = new Label("计费形式");        lBilling.getStyleClass().add("form-label");
+        Label lBilling = new Label(I18n.t("计费形式"));        lBilling.getStyleClass().add("form-label");
         f.billingModeBox = new ComboBox<>();
         f.billingModeBox.setMaxWidth(Double.MAX_VALUE);
         f.billingModeBox.setConverter(new javafx.util.StringConverter<>() {
@@ -247,7 +249,7 @@ final class SettingsDialog {
                 return null;
             }
         });
-        f.billingModeBox.setTooltip(new Tooltip("同一厂商可能同时存在按量付费与订阅套餐两种计费，Key 相互独立；选择与你的 Key 匹配的方式"));
+        f.billingModeBox.setTooltip(new Tooltip(I18n.t("同一厂商可能同时存在按量付费与订阅套餐两种计费，Key 相互独立；选择与你的 Key 匹配的方式")));
         f.billingModeBox.setOnAction(e -> f.onBillingModeChanged());
         f.billingValue = new Label();
         f.billingValue.getStyleClass().add("form-value");
@@ -259,9 +261,9 @@ final class SettingsDialog {
         grid.add(lBilling, 0, row);
         grid.add(billingStack, 1, row++);
 
-        Label l5 = new Label("状态");
+        Label l5 = new Label(I18n.t("状态"));
         l5.getStyleClass().add("form-label");
-        f.enabled.setText("启用该账户（参与自动刷新）");
+        f.enabled.setText(I18n.t("启用该账户（参与自动刷新）"));
         grid.add(l5, 0, row);
         grid.add(f.enabled, 1, row++);
 
@@ -303,6 +305,8 @@ final class SettingsDialog {
 
     /** 表单状态与校验。 */
     private static final class Form {
+        /** 当前主题（弹层需要与主界面保持一致的明暗样式）。 */
+        boolean light;
         ProviderId providerValue;
         BillingMode billingModeValue;
         ComboBox<BillingMode> billingModeBox;
@@ -328,7 +332,7 @@ final class SettingsDialog {
         Label baseUrlLabel;
         int baseUrlRow;
         Label oauthLabel;
-        final Button oauthButton = new Button("通过 Google 浏览器授权");
+        final Button oauthButton = new Button(I18n.t("通过 Google 浏览器授权"));
         ProviderId prevPid;
         final boolean editing;
         final String editId;
@@ -379,7 +383,7 @@ final class SettingsDialog {
         /** 服务按钮文本与当前值同步。 */
         void syncProviderButton() {
             if (providerValue == null) {
-                providerButton.setText("选择服务…");
+                providerButton.setText(I18n.t("选择服务…"));
                 return;
             }
             providerButton.setText(providerValue.getDisplayName() + "  ▾");
@@ -409,8 +413,8 @@ final class SettingsDialog {
                     baseUrl.setText(pid.getDefaultBaseUrl());
                 }
                 baseUrl.setPromptText(pid.hasDefaultBaseUrl()
-                        ? "默认 " + pid.getDefaultBaseUrl() + "，可修改"
-                        : "无官方默认域名，必填（https://…）");
+                        ? I18n.t("默认 %s，可修改", pid.getDefaultBaseUrl())
+                        : I18n.t("无官方默认域名，必填（https://…）"));
             }
             if (hint != null) {
                 hint.setText(pid == null ? "" : pid.getDescription());
@@ -447,9 +451,9 @@ final class SettingsDialog {
                 if (pid == ProviderId.XAI) {
                     extraParams.setPromptText("team_id=xxx");
                 } else if (pid == ProviderId.FIREWORKS) {
-                    extraParams.setPromptText("account_id=xxx（Fireworks 账户 ID）");
+                    extraParams.setPromptText(I18n.t("account_id=xxx（Fireworks 账户 ID）"));
                 } else if (isGeminiBilling) {
-                    extraParams.setPromptText("client_id=xxx; client_secret=xxx（可选，默认用内置占位 Client）");
+                    extraParams.setPromptText(I18n.t("client_id=xxx; client_secret=xxx（可选，默认用内置占位 Client）"));
                 }
             }
             // Gemini Cloud 账单：显示浏览器 OAuth 一键授权按钮
@@ -477,7 +481,7 @@ final class SettingsDialog {
                 syncBillingControl();
             }
             if (name.getText() == null || name.getText().isBlank()) {
-                name.setPromptText(pid == null ? "" : "例如：" + pid.getNamePrompt());
+                name.setPromptText(pid == null ? "" : I18n.t("例如：%s", pid.getNamePrompt()));
             }
         }
 
@@ -591,7 +595,7 @@ final class SettingsDialog {
             } else {
                 pf.setText(tf.getText());
             }
-            b.setText(reveal ? "隐藏" : "显示");
+            b.setText(reveal ? I18n.t("隐藏") : I18n.t("显示"));
         }
 
         void toggleRevealSecret(Button b) {
@@ -605,7 +609,7 @@ final class SettingsDialog {
             } else {
                 spf.setText(stf.getText());
             }
-            b.setText(reveal ? "隐藏" : "显示");
+            b.setText(reveal ? I18n.t("隐藏") : I18n.t("显示"));
         }
 
         AccountConfig buildResult() {
@@ -647,7 +651,7 @@ final class SettingsDialog {
         /** 启动浏览器 OAuth 授权（后台线程，避免阻塞 UI），成功后填充令牌字段。 */
         void startOAuth() {
             oauthButton.setDisable(true);
-            oauthButton.setText("等待浏览器授权…");
+            oauthButton.setText(I18n.t("等待浏览器授权…"));
             String clientId = extraParam("client_id");
             if (clientId == null || clientId.isBlank()) {
                 clientId = GeminiOAuth.CLIENT_ID;
@@ -672,15 +676,17 @@ final class SettingsDialog {
                             stf.setText(result.refreshToken());
                         }
                         oauthButton.setDisable(false);
-                        oauthButton.setText("通过 Google 浏览器授权");
+                        oauthButton.setText(I18n.t("通过 Google 浏览器授权"));
                     });
                 } catch (Exception ex) {
                     javafx.application.Platform.runLater(() -> {
                         oauthButton.setDisable(false);
-                        oauthButton.setText("通过 Google 浏览器授权");
+                        oauthButton.setText(I18n.t("通过 Google 浏览器授权"));
                         Alert alert = new Alert(Alert.AlertType.ERROR,
-                                "OAuth 授权失败：" + ex.getMessage(), ButtonType.OK);
-                        alert.setTitle("OAuth 授权失败");
+                                I18n.t("OAuth 授权失败：%s", ex.getMessage()), ButtonType.OK);
+                        alert.setTitle(I18n.t("OAuth 授权失败"));
+                        // 裸 Alert 默认走 Modena 白底皮肤：统一挂主界面主题
+                        DialogTheme.apply(alert.getDialogPane(), light, "alert-pane");
                         alert.showAndWait();
                     });
                 }
