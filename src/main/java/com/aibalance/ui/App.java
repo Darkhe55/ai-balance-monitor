@@ -45,7 +45,9 @@ public final class App extends Application {
 
     @Override
     public void start(Stage stage) {
-        loadFonts();
+        // 先建配置仓库：字体重建需要把 TTF 落到应用数据目录（打包运行时只有真实文件可用）
+        ConfigStore configStore = new ConfigStore();
+        loadFonts(configStore.configFile().getParent());
 
         List<String> args = getParameters().getRaw();
         String snapshot = args.stream()
@@ -146,7 +148,6 @@ public final class App extends Application {
         }
         final ProviderId snapshotProviderF = snapshotProvider;
 
-        ConfigStore configStore = new ConfigStore();
         ConfigStore.AppConfig cfg = configStore.load();
         final boolean configUnreadable = configStore.unreadable();
 
@@ -755,18 +756,17 @@ public final class App extends Application {
         ImageIO.write(bi, "png", out);
     }
 
-    /** 注册内嵌 Geist Sans 字重（JavaFX 按家族名+字重匹配）。 */
-    private static void loadFonts() {
-        String[] weights = {"400", "500", "600", "700", "800"};
-        for (String w : weights) {
-            try {
-                javafx.scene.text.Font.loadFont(
-                        App.class.getResource("/com/aibalance/ui/fonts/geist-sans-latin-"
-                                + w + "-normal.woff").toExternalForm(), 14);
-            } catch (Exception ex) {
-                System.err.println("FONT_LOAD_FAIL " + w + ": " + ex);
-            }
-        }
+    /**
+     * 注册内嵌 Geist Sans 字重（JavaFX 按家族名+字重匹配）。
+     *
+     * <p>字重以 WOFF 形式随包分发，而打包后的精简运行时只认「真实文件 + file: URL」
+     * 这一条加载路径，因此这里先把 WOFF 还原成 TTF 落盘再注册，
+     * 详见 {@link FontLoader}。
+     *
+     * @param dataDir 应用数据目录（{@code {user.home}/.ai-balance-monitor}）
+     */
+    private static void loadFonts(java.nio.file.Path dataDir) {
+        FontLoader.loadGeistFonts(dataDir);
     }
 
     public static void main(String[] args) {
