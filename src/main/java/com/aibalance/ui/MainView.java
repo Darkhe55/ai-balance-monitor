@@ -386,6 +386,9 @@ public final class MainView extends BorderPane {
 
         emptyState.setAlignment(Pos.CENTER);
         emptyState.setSpacing(14);
+        // 空状态是覆盖在内容区之上的浮层：必须让鼠标穿透，
+        // 否则全部账户停用时会拦截「已停用账户」区块里「启用」按钮的点击
+        emptyState.setMouseTransparent(true);
         emptyTitle.getStyleClass().add("empty-title");
         emptyHint.getStyleClass().add("empty-hint");
         emptyState.getChildren().addAll(buildEmptyIllustration(), emptyTitle, emptyHint);
