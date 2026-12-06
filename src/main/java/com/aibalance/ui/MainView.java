@@ -15,7 +15,10 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -855,8 +858,45 @@ public final class MainView extends BorderPane {
     }
 
     private void deleteAccount(AccountConfig cfg) {
+        // 删除不可撤销：必须由用户在确认框里明确点「删除」才执行
+        if (!confirmDelete(cfg)) {
+            return;
+        }
         cachedAccounts.removeIf(a -> a.getId().equals(cfg.getId()));
         persist();
+    }
+
+    /** 删除账户的二次确认对话框（带主题样式，返回是否确认删除）。 */
+    private boolean confirmDelete(AccountConfig cfg) {
+        javafx.stage.Window win = getScene() == null ? null : getScene().getWindow();
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        if (win != null) {
+            alert.initOwner(win);
+        }
+        alert.setTitle("删除账户");
+        alert.setHeaderText("确认删除「" + cfg.getName() + "」？");
+        alert.setContentText("该账户的 API Key 将从本机移除，且无法撤销。");
+        // 内容标签默认不换行：文案稍长就被样式表截成省略号，这里按文本定位到它，
+        // 强制换行并限宽，让确认信息完整可读
+        for (Node n : alert.getDialogPane().lookupAll(".label")) {
+            if (n instanceof Label contentLabel && contentLabel.getText() != null
+                    && contentLabel.getText().startsWith("该账户的 API Key")) {
+                contentLabel.setWrapText(true);
+                contentLabel.setMaxWidth(320);
+            }
+        }
+        ButtonType okType = new ButtonType("删除", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType("取消", ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getDialogPane().getButtonTypes().setAll(okType, cancelType);
+        // 弹层是独立场景，默认走 Modena 皮肤：显式挂上与主界面一致的样式表
+        alert.getDialogPane().getStylesheets().add(
+                MainView.class.getResource("/com/aibalance/ui/app.css").toExternalForm());
+        if (lightTheme) {
+            alert.getDialogPane().getStylesheets().add(
+                    MainView.class.getResource("/com/aibalance/ui/theme-light.css").toExternalForm());
+        }
+        alert.getDialogPane().getStyleClass().add("confirm-pane");
+        return alert.showAndWait().orElse(cancelType) == okType;
     }
 
     private void refreshOne(AccountConfig cfg) {

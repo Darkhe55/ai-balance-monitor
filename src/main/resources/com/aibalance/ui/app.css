@@ -733,6 +733,26 @@
     -fx-padding: 12 0 4 0;
 }
 
+/* 二次确认对话框（如删除账户）：与主界面同源的表面与文字层级 */
+.confirm-pane {
+    -fx-background-color: -aib-surface;
+    -fx-border-color: -aib-border;
+}
+
+.confirm-pane .label {
+    -fx-text-fill: -aib-text-soft;
+}
+
+.confirm-pane .header-panel .label {
+    -fx-font-family: "Geist SemiBold", "Microsoft YaHei UI", "Segoe UI";
+    -fx-font-size: 14px;
+    -fx-text-fill: -aib-text;
+}
+
+.confirm-pane .button-bar .container {
+    -fx-padding: 12 0 4 0;
+}
+
 .form-label {
     -fx-font-family: "Geist SemiBold", "Microsoft YaHei UI", "Segoe UI";
     -fx-font-size: 12.5px;
