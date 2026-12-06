@@ -766,15 +766,27 @@ public final class MainView extends BorderPane {
 
     public void refreshStatusBar() {
         Map<String, BalanceSnapshot> snaps = monitor.snapshotView();
-        long ok = snaps.values().stream()
-                .filter(s -> s.status() == BalanceSnapshot.Status.OK).count();
-        long bad = snaps.values().stream()
+        // 统计口径必须与「共 N 个账户」一致：只统计启用中的账户。
+        // 停用账户后端仍会探测，若一并计入会出现「共 1 个账户，正常 3」的矛盾数字。
+        List<String> enabledIds = monitorAccounts().stream()
+                .filter(AccountConfig::isEnabled)
+                .map(AccountConfig::getId)
+                .toList();
+        long ok = enabledIds.stream()
+                .map(snaps::get)
+                .filter(Objects::nonNull)
+                .filter(s -> s.status() == BalanceSnapshot.Status.OK)
+                .count();
+        long bad = enabledIds.stream()
+                .map(snaps::get)
+                .filter(Objects::nonNull)
                 .filter(s -> s.status() == BalanceSnapshot.Status.UNAUTHORIZED
                         || s.status() == BalanceSnapshot.Status.ERROR
-                        || s.status() == BalanceSnapshot.Status.TIMEOUT).count();
-        long unset = snaps.values().stream()
-                .filter(s -> s.status() == BalanceSnapshot.Status.NOT_CONFIGURED).count();
-        long total = monitorAccounts().stream().filter(AccountConfig::isEnabled).count();
+                        || s.status() == BalanceSnapshot.Status.TIMEOUT)
+                .count();
+        // 其余（未取到快照 / 未配置）都算未配置，保证三项之和等于账户总数
+        long unset = enabledIds.size() - ok - bad;
+        long total = enabledIds.size();
         statusLabel.setText(String.format("共 %d 个账户，正常 %d，异常 %d，未配置 %d",
                 total, ok, bad, unset));
 
