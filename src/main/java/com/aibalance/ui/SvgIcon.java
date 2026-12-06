@@ -9,9 +9,15 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.transform.Scale;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+
+import javax.imageio.ImageIO;
 
 /**
  * SVG 图标渲染工具：把 SVGPath 路径按 24×24 视图盒渲染为 JavaFX Image，
@@ -25,6 +31,12 @@ final class SvgIcon {
     private static final String WINDOW_ICON_RESOURCE = "/com/aibalance/ui/app-icon.png";
     /** 浅色主题窗口图标：浅色圆角底 + 深紫红仪表盘，避免浅色标题栏/任务栏上仍显示深色块。 */
     private static final String WINDOW_ICON_LIGHT_RESOURCE = "/com/aibalance/ui/app-icon-light.png";
+
+    static {
+        // ImageIO 默认会把中间数据写进磁盘缓存，打包后的精简运行时常在临时目录不可写的
+        // 机器上运行，会直接抛 "Can't create cache file!"；关掉缓存后只在内存里处理。
+        ImageIO.setUseCache(false);
+    }
 
     private SvgIcon() {
     }
@@ -103,19 +115,43 @@ final class SvgIcon {
     static java.util.List<Image> windowIcons(boolean light) {
         Image base = windowIcon(light);
         java.util.List<Image> out = new java.util.ArrayList<>();
-        for (int size : new int[]{16, 32, 48, 256}) {
-            out.add(size == (int) base.getWidth() ? base : scaled(base, size));
+        // 一律重新缩放并重新解码：系统只接受解码后的位图，
+        // 直接把 Canvas 快照（WritableImage）交给系统会回落成默认图标。
+        for (int size : new int[]{16, 24, 32, 48, 64, 128, 256}) {
+            out.add(scaled(base, size));
         }
         return out;
     }
 
-    /** 将图片等比缩放到指定边长（平滑采样）。 */
+    /**
+     * 将图片等比缩放到指定边长（平滑采样），并重新编码为解码后的位图。
+     *
+     * <p>之所以不用 {@code Canvas.snapshot}：那产出的 {@link javafx.scene.image.WritableImage}
+     * 在 Windows 上不被窗口图标接口接受（标题栏/任务栏会显示成 JavaFX 默认图标），
+     * 必须走「像素 → PNG → 重新解码」的路径。
+     */
     private static Image scaled(Image src, int size) {
-        javafx.scene.canvas.Canvas canvas = new javafx.scene.canvas.Canvas(size, size);
-        javafx.scene.canvas.GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.setImageSmoothing(true);
-        gc.drawImage(src, 0, 0, size, size);
-        return canvas.snapshot(new SnapshotParameters(), null);
+        try {
+            BufferedImage dst = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = dst.createGraphics();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                        RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g2.setRenderingHint(RenderingHints.KEY_RENDERING,
+                        RenderingHints.VALUE_RENDER_QUALITY);
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.drawImage(toBufferedImage(src), 0, 0, size, size, null);
+            } finally {
+                g2.dispose();
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            ImageIO.write(dst, "png", bos);
+            return new Image(new ByteArrayInputStream(bos.toByteArray()));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("WINDOW_ICON_RESIZE_FAIL: " + e);
+            return src;
+        }
     }
 
     /** JavaFX Image → AWT BufferedImage（托盘图标需要）。 */
