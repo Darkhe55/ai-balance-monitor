@@ -69,6 +69,12 @@ public final class MainView extends BorderPane {
     private final Button supportButton = new Button("爱发电支持");
     private final VBox emptyState = new VBox();
     private final Label refreshTimeLabel = new Label();
+    /** 已停用账户区块：停用后卡片会移出主网格，这里保留重新启用的入口。 */
+    private final VBox disabledSection = new VBox(8);
+    private final VBox disabledList = new VBox(6);
+    /** 空状态文案（账户全部停用时与「还没有账户」区分开）。 */
+    private final Label emptyTitle = new Label("还没有监控账户");
+    private final Label emptyHint = new Label("点击右上角「+ 添加账户」，接入你的 API Key 开始监控");
 
     private FloatingBallView ballView;
 
@@ -100,6 +106,7 @@ public final class MainView extends BorderPane {
         buildFooter();
         applyPrefsToControls();
         updateEmptyState();
+        updateDisabledSection();
         refreshStatusBar();
         startCountdown();
     }
@@ -359,7 +366,11 @@ public final class MainView extends BorderPane {
         cardsPane.setVgap(16);
         cardsPane.setPadding(new Insets(12, 28, 24, 28));
 
-        ScrollPane scroll = new ScrollPane(cardsPane);
+        // 已停用账户区块：账户停用后卡片会从主网格移除，这里给出重新启用入口
+        buildDisabledSection();
+        VBox content = new VBox(cardsPane, disabledSection);
+
+        ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("app-scroll");
@@ -368,9 +379,9 @@ public final class MainView extends BorderPane {
 
         emptyState.setAlignment(Pos.CENTER);
         emptyState.setSpacing(14);
-        emptyState.getChildren().addAll(buildEmptyIllustration(),
-                buildEmptyLabel("还没有监控账户", "empty-title"),
-                buildEmptyLabel("点击右上角「+ 添加账户」，接入你的 API Key 开始监控", "empty-hint"));
+        emptyTitle.getStyleClass().add("empty-title");
+        emptyHint.getStyleClass().add("empty-hint");
+        emptyState.getChildren().addAll(buildEmptyIllustration(), emptyTitle, emptyHint);
 
         StackPane body = new StackPane(scroll, emptyState);
 
@@ -465,12 +476,6 @@ public final class MainView extends BorderPane {
         rippleAnim.play();
         breath.play();
         return illus;
-    }
-
-    private Label buildEmptyLabel(String text, String styleClass) {
-        Label l = new Label(text);
-        l.getStyleClass().add(styleClass);
-        return l;
     }
 
     // ---------------------------------------------------------------- footer
@@ -609,6 +614,78 @@ public final class MainView extends BorderPane {
             }
         }
         updateEmptyState();
+        updateDisabledSection();
+    }
+
+    /** 构建「已停用账户」区块（仅在存在停用账户时可见）。 */
+    private void buildDisabledSection() {
+        Label title = new Label("已停用账户");
+        title.getStyleClass().add("disabled-section-title");
+        disabledList.getStyleClass().add("disabled-list");
+        disabledSection.getStyleClass().add("disabled-section");
+        disabledSection.getChildren().addAll(title, disabledList);
+        disabledSection.setVisible(false);
+        disabledSection.setManaged(false);
+    }
+
+    /**
+     * 刷新「已停用账户」列表。
+     *
+     * <p>停用账户的卡片会从主界面移除（其「⋯」菜单里的「启用账户」也随之不可达），
+     * 这里列出全部停用账户并提供一键重新启用。
+     */
+    private void updateDisabledSection() {
+        List<AccountConfig> disabled = new ArrayList<>();
+        for (AccountConfig acc : monitorAccounts()) {
+            if (!acc.isEnabled()) {
+                disabled.add(acc);
+            }
+        }
+        disabledList.getChildren().clear();
+        if (disabled.isEmpty()) {
+            disabledSection.setVisible(false);
+            disabledSection.setManaged(false);
+            return;
+        }
+        for (AccountConfig acc : disabled) {
+            disabledList.getChildren().add(buildDisabledRow(acc));
+        }
+        disabledSection.setVisible(true);
+        disabledSection.setManaged(true);
+    }
+
+    /** 单个停用账户的条目：品牌点 + 名称 + 服务名 + 「启用」按钮。 */
+    private Node buildDisabledRow(AccountConfig acc) {
+        Region dot = new Region();
+        dot.getStyleClass().add("brand-dot");
+        dot.setStyle("-fx-background-color: " + acc.getProviderId().getBrandColor() + ";");
+        // min/max 必须一起锁：HBox 会把可缩放子节点拉伸到行高，只设 pref 会被拉成椭圆
+        dot.setMinSize(8, 8);
+        dot.setPrefSize(8, 8);
+        dot.setMaxSize(8, 8);
+
+        Label name = new Label(acc.getName());
+        name.getStyleClass().add("disabled-name");
+        Label provider = new Label(acc.getProviderId().getDisplayName());
+        provider.getStyleClass().add("disabled-provider");
+
+        Button enable = new Button("启用");
+        enable.getStyleClass().add("button-outline");
+        enable.setTooltip(new Tooltip("重新启用该账户，恢复余额与配额监控"));
+        enable.setOnAction(e -> enableAccount(acc));
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox row = new HBox(8, dot, name, provider, spacer, enable);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("disabled-row");
+        return row;
+    }
+
+    /** 重新启用停用账户：立即生效并持久化，卡片随之回到主界面。 */
+    private void enableAccount(AccountConfig acc) {
+        acc.setEnabled(true);
+        persist();
     }
 
     /** 只更新指定账户的卡片（单个快照异步返回时调用，先获取先显示）。 */
@@ -627,7 +704,17 @@ public final class MainView extends BorderPane {
 
     private void updateEmptyState() {
         boolean hasActive = monitorAccounts().stream().anyMatch(AccountConfig::isEnabled);
+        boolean hasDisabled = monitorAccounts().stream().anyMatch(a -> !a.isEnabled());
         boolean show = !hasActive;
+        // 账户全部停用时不能说「还没有监控账户」：账号还在，只是被停用了，
+        // 空状态要指向「已停用账户」里的重新启用入口。
+        if (hasDisabled) {
+            emptyTitle.setText("所有账户都已停用");
+            emptyHint.setText("在上方「已停用账户」中点击「启用」恢复监控；也可以点击右上角「+ 添加账户」接入新的 API Key");
+        } else {
+            emptyTitle.setText("还没有监控账户");
+            emptyHint.setText("点击右上角「+ 添加账户」，接入你的 API Key 开始监控");
+        }
         if (emptyState.isVisible() == show) {
             return;
         }
