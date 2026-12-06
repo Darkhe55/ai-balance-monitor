@@ -333,7 +333,7 @@ public final class App extends Application {
             errCfg.setProviderId(ProviderId.DEEPSEEK);
             errCfg.setName("错误信息换行验证");
             errCfg.setApiKey("sk-err-demo");
-            AccountCard errCard = new AccountCard(errCfg, a -> {}, a -> {}, a -> {}, light);
+            AccountCard errCard = new AccountCard(errCfg, a -> {}, a -> {}, a -> {}, a -> {}, light);
             BalanceSnapshot errSnap = BalanceSnapshot.of(ProviderId.DEEPSEEK, "err-snap-1", "错误信息换行验证",
                             BalanceSnapshot.Status.ERROR)
                     .message("查询失败：请求响应无法解析，请检查 Base URL 是否填写完整、网络是否可达；"

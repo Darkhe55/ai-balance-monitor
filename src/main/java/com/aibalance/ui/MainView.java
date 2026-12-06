@@ -599,7 +599,7 @@ public final class MainView extends BorderPane {
             BalanceSnapshot snap = snaps.get(acc.getId());
             if (card == null) {
                 card = new AccountCard(acc, this::openEditDialog, this::deleteAccount,
-                        this::refreshOne, lightTheme);
+                        this::refreshOne, this::toggleAccount, lightTheme);
                 card.setOnEntriesSaved(this::persist);
                 cards.put(acc.getId(), card);
                 cardsPane.getChildren().add(card);
@@ -689,6 +689,12 @@ public final class MainView extends BorderPane {
     /** 重新启用停用账户：立即生效并持久化，卡片随之回到主界面。 */
     private void enableAccount(AccountConfig acc) {
         acc.setEnabled(true);
+        persist();
+    }
+
+    /** 停用/启用账户：卡片菜单点击后立即生效并持久化，卡片随之移出/回到主界面。 */
+    private void toggleAccount(AccountConfig cfg) {
+        cfg.setEnabled(!cfg.isEnabled());
         persist();
     }
 

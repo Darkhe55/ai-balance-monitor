@@ -45,6 +45,8 @@ public final class AccountCard extends VBox {
     private final Consumer<AccountConfig> onEdit;
     private final Consumer<AccountConfig> onDelete;
     private final Consumer<AccountConfig> onRefresh;
+    /** 停用/启用回调（由 MainView 注入：直接生效并持久化）。 */
+    private final Consumer<AccountConfig> onToggle;
     private final boolean lightTheme;
     /** 展示条目保存后的持久化回调（由 MainView 注入，落盘 + 重绘）。 */
     private Runnable onEntriesSaved;
@@ -76,11 +78,13 @@ public final class AccountCard extends VBox {
                        Consumer<AccountConfig> onEdit,
                        Consumer<AccountConfig> onDelete,
                        Consumer<AccountConfig> onRefresh,
+                       Consumer<AccountConfig> onToggle,
                        boolean lightTheme) {
         this.account = account;
         this.onEdit = onEdit;
         this.onDelete = onDelete;
         this.onRefresh = onRefresh;
+        this.onToggle = onToggle;
         this.lightTheme = lightTheme;
 
         // 外层壳：与背景隔离的衬垫层，产生"嵌套机件"的层次感
@@ -560,10 +564,9 @@ public final class AccountCard extends VBox {
         MenuItem del = new MenuItem("删除账户");
         del.setOnAction(e -> onDelete.accept(account));
         MenuItem toggle = new MenuItem(account.isEnabled() ? "停用账户" : "启用账户");
-        toggle.setOnAction(e -> {
-            account.setEnabled(!account.isEnabled());
-            onEdit.accept(account);
-        });
+        // 停用/启用是即时操作：直接交给 MainView 生效并落盘，
+        // 不再借「编辑账户」对话框二次确认，避免「没点保存就不生效」的歧义
+        toggle.setOnAction(e -> onToggle.accept(account));
         menu.getItems().addAll(refresh, entries, edit, toggle, new SeparatorMenuItem(), del);
         // 弹层显示前注入主题样式（ContextMenu 是独立弹层场景，默认走 Modena 皮肤）
         menu.setOnShowing(e -> applyMenuTheme(menu));
