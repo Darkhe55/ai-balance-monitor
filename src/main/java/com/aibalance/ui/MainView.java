@@ -160,6 +160,10 @@ public final class MainView extends BorderPane {
         Map<String, BalanceSnapshot> snaps = monitor.snapshotView();
         List<FloatingBallView.BallRow> out = new ArrayList<>();
         for (AccountConfig acc : monitorAccounts()) {
+            // 停用账户已退出监控，悬浮球缩略面板同步隐藏，避免与主界面状态不一致
+            if (!acc.isEnabled()) {
+                continue;
+            }
             ProviderId pid = acc.getProviderId();
             BalanceSnapshot s = snaps.get(acc.getId());
             BalanceSnapshot.Status status;
