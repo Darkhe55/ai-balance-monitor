@@ -29,6 +29,9 @@ final class UiStateStore {
     /** 悬浮球左上角 Y 坐标键。 */
     private static final String KEY_BALL_Y = "ball.y";
 
+    /** 界面语言键（取值见 {@code com.aibalance.i18n.I18n} 的语言代码）。 */
+    private static final String KEY_LANGUAGE = "ui.language";
+
     private UiStateStore() {
     }
 
@@ -69,6 +72,42 @@ final class UiStateStore {
                 return null;
             }
             return new double[]{Double.parseDouble(xs), Double.parseDouble(ys)};
+        } catch (Exception e) {
+            System.err.println("UI_STATE_LOAD_FAIL: " + e);
+            return null;
+        }
+    }
+
+    /** 保存界面语言（"zh" / "en"）。 */
+    static void saveLanguage(Path dataDir, String lang) {
+        if (dataDir == null || lang == null) {
+            return;
+        }
+        try {
+            Files.createDirectories(dataDir);
+            Path file = dataDir.resolve(FILE_NAME);
+            Properties props = load(file);
+            props.setProperty(KEY_LANGUAGE, lang);
+            try (OutputStream out = Files.newOutputStream(file)) {
+                props.store(out, "AI Balance Monitor UI state");
+            }
+        } catch (Exception e) {
+            System.err.println("UI_STATE_SAVE_FAIL: " + e);
+        }
+    }
+
+    /** 读取界面语言；没有记录时返回 {@code null}（调用方按默认中文处理）。 */
+    static String loadLanguage(Path dataDir) {
+        if (dataDir == null) {
+            return null;
+        }
+        Path file = dataDir.resolve(FILE_NAME);
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        try {
+            String lang = load(file).getProperty(KEY_LANGUAGE);
+            return lang == null || lang.isBlank() ? null : lang.strip();
         } catch (Exception e) {
             System.err.println("UI_STATE_LOAD_FAIL: " + e);
             return null;

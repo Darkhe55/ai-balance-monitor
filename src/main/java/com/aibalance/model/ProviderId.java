@@ -1,5 +1,7 @@
 package com.aibalance.model;
 
+import com.aibalance.i18n.I18n;
+
 /**
  * 支持的 AI 服务提供方。
  */
@@ -66,12 +68,7 @@ public enum ProviderId {
      * 凭证填中国站 AccessKey ID / AccessKey Secret；国际站账号请用 {@link #BAILIAN_ACCOUNT_INTL}。
      */
     BAILIAN_ACCOUNT("阿里云百炼·账户余额与账单（中国站）", "#FF6A00", "https://business.aliyuncs.com",
-            "账号授权方式：填阿里云中国站 AccessKey ID + AccessKey Secret（阿里云控制台右上角头像 → AccessKey 管理创建）。"
-                    + "安全建议：创建 RAM 子账号，仅授权财务只读权限（AliyunFinanceConsoleReadOnlyAccess），勿用主账号密钥。"
-                    + "查询走中国站 BssOpenApi（business.aliyuncs.com）；国际站账号的 AccessKey 在中国站会报 "
-                    + "InvalidAccessKeyId.NotFound（HTTP 404），请改用「阿里云百炼·账户余额与账单（国际站）」入口。"
-                    + "工具经阿里云官方 SDK（BssOpenApi 2017-12-14）调用 QueryAccountBalance 与 QueryAccountBill，"
-                    + "合并显示账户余额、可用现金、信控额度与当月账单费用明细。",
+            "账号授权方式：填阿里云中国站 AccessKey ID + AccessKey Secret（阿里云控制台右上角头像 → AccessKey 管理创建）。安全建议：创建 RAM 子账号，仅授权财务只读权限（AliyunFinanceConsoleReadOnlyAccess），勿用主账号密钥。查询走中国站 BssOpenApi（business.aliyuncs.com）；国际站账号的 AccessKey 在中国站会报 InvalidAccessKeyId.NotFound（HTTP 404），请改用「阿里云百炼·账户余额与账单（国际站）」入口。工具经阿里云官方 SDK（BssOpenApi 2017-12-14）调用 QueryAccountBalance 与 QueryAccountBill，合并显示账户余额、可用现金、信控额度与当月账单费用明细。",
             "云账户余额 + 当月账单 · 官方 SDK", "阿里云账户（中国站）", Region.DOMESTIC,
             BillingMode.PAY_AS_YOU_GO),
     /**
@@ -81,11 +78,7 @@ public enum ProviderId {
      */
     BAILIAN_ACCOUNT_INTL("阿里云百炼·账户余额与账单（国际站）", "#FF6A00",
             "https://business.ap-southeast-1.aliyuncs.com",
-            "账号授权方式：填阿里云国际站（alibabacloud.com）AccessKey ID + AccessKey Secret（控制台右上角头像 → AccessKey 管理创建）。"
-                    + "国际站 AccessKey 在中国站接口上会报 InvalidAccessKeyId.NotFound（HTTP 404），必须使用本入口。"
-                    + "安全建议：创建 RAM 子账号，仅授权财务只读权限（AliyunFinanceConsoleReadOnlyAccess），勿用主账号密钥。"
-                    + "查询走国际站 BssOpenApi（business.ap-southeast-1.aliyuncs.com），接口与中国站一致，"
-                    + "返回账户余额、可用现金、信控额度与当月账单费用明细（币种随账号，如 USD）。",
+            "账号授权方式：填阿里云国际站（alibabacloud.com）AccessKey ID + AccessKey Secret（控制台右上角头像 → AccessKey 管理创建）。国际站 AccessKey 在中国站接口上会报 InvalidAccessKeyId.NotFound（HTTP 404），必须使用本入口。安全建议：创建 RAM 子账号，仅授权财务只读权限（AliyunFinanceConsoleReadOnlyAccess），勿用主账号密钥。查询走国际站 BssOpenApi（business.ap-southeast-1.aliyuncs.com），接口与中国站一致，返回账户余额、可用现金、信控额度与当月账单费用明细（币种随账号，如 USD）。",
             "云账户余额 + 当月账单 · 官方 SDK（国际站）", "阿里云账户（国际站）", Region.OVERSEAS,
             BillingMode.PAY_AS_YOU_GO),
     /** @deprecated 已合并进 {@link #BAILIAN_ACCOUNT}，仅保留枚举值兼容旧配置文件，UI 不再展示。 */
@@ -117,15 +110,11 @@ public enum ProviderId {
             "按量付费 · 官方余额", "StepFun 账户", Region.DOMESTIC,
             BillingMode.PAY_AS_YOU_GO),
     QODER_CN("Qoder（国内站）", "#3B82F6", "https://openapi.qoder.com.cn",
-            "账号授权方式：填 Qoder PAT（个人访问令牌，在 qoder.com.cn/account/integrations 创建）。"
-                    + "工具先兑换 Job Token，再调用官方额度接口 GET /api/v2/quota/usage，返回剩余 Credits、已用与当前套餐。"
-                    + "如需查询组织用量：附加参数填 org_id=xxx，自动展示组织资源包额度。",
+            "账号授权方式：填 Qoder PAT（个人访问令牌，在 qoder.com.cn/account/integrations 创建）。工具先兑换 Job Token，再调用官方额度接口 GET /api/v2/quota/usage，返回剩余 Credits、已用与当前套餐。如需查询组织用量：附加参数填 org_id=xxx，自动展示组织资源包额度。",
             "订阅套餐 · Credits 余额", "Qoder 国内站账户", Region.DOMESTIC,
             BillingMode.SUBSCRIPTION),
     QODER_INTL("Qoder（国际站）", "#3B82F6", "https://openapi.qoder.sh",
-            "账号授权方式：填 Qoder 国际站 PAT（qoder.com → Settings → Personal Access Tokens 创建，前缀 pt-）。"
-                    + "工具先兑换 Job Token，再调用官方额度接口 GET /api/v2/quota/usage，返回剩余 Credits、已用与当前套餐。"
-                    + "如需查询组织用量：附加参数填 org_id=xxx，自动展示组织资源包额度。",
+            "账号授权方式：填 Qoder 国际站 PAT（qoder.com → Settings → Personal Access Tokens 创建，前缀 pt-）。工具先兑换 Job Token，再调用官方额度接口 GET /api/v2/quota/usage，返回剩余 Credits、已用与当前套餐。如需查询组织用量：附加参数填 org_id=xxx，自动展示组织资源包额度。",
             "订阅套餐 · Credits 余额（国际站）", "Qoder 国际站账户", Region.OVERSEAS,
             BillingMode.SUBSCRIPTION),
     XIAOMI("小米 MiMo", "#FF6900", "https://api.xiaomimimo.com/v1",
@@ -202,9 +191,7 @@ public enum ProviderId {
             "信用额度 · 订阅状态", "CommandCode", Region.GATEWAY,
             BillingMode.PAY_AS_YOU_GO),
     TOAPIS("ToAPIs", "#10B981", "https://toapis.cn",
-            "填 ToAPIs API 令牌（toapis.cn 控制台 → API 密钥）。官方接口查询令牌余额（GET /v1/balance）"
-                    + "与账户整体余额（GET /v1/user/balance）：剩余/已用余额、剩余/已用积分与换算比例"
-                    + "（1 USD = 200 Credits）；不限额令牌显示「不限量套餐」。国内站默认地址 https://toapis.cn。",
+            "填 ToAPIs API 令牌（toapis.cn 控制台 → API 密钥）。官方接口查询令牌余额（GET /v1/balance）与账户整体余额（GET /v1/user/balance）：剩余/已用余额、剩余/已用积分与换算比例（1 USD = 200 Credits）；不限额令牌显示「不限量套餐」。国内站默认地址 https://toapis.cn。",
             "网关额度 · 余额与积分", "ToAPIs", Region.GATEWAY,
             BillingMode.PAY_AS_YOU_GO),
     ZENMUX("ZenMux", "#F59E0B", "https://zenmux.ai",
@@ -241,7 +228,7 @@ public enum ProviderId {
         }
 
         public String getLabel() {
-            return label;
+            return I18n.t(label);
         }
     }
 
@@ -279,7 +266,7 @@ public enum ProviderId {
     }
 
     public String getDisplayName() {
-        return displayName;
+        return I18n.t(displayName);
     }
 
     public String getBrandColor() {
@@ -299,17 +286,17 @@ public enum ProviderId {
     }
 
     public String getDescription() {
-        return description;
+        return I18n.t(description);
     }
 
     /** 计费形式说明（按量付费 / 订阅配额 / 网关额度 / 双计费），随服务固定标注 */
     public String getBillingModeLabel() {
-        return billingModeLabel;
+        return I18n.t(billingModeLabel);
     }
 
     /** 账户名称输入框的示例提示（随服务切换，避免误导） */
     public String getNamePrompt() {
-        return namePrompt;
+        return I18n.t(namePrompt);
     }
 
     /**
@@ -319,12 +306,12 @@ public enum ProviderId {
     public String getKeyFieldLabel() {
         return switch (this) {
             case BAILIAN_ACCOUNT, BAILIAN_ACCOUNT_INTL, BAILIAN_BILLING, QWEN_ACCOUNT, BAILIAN_TOKENPLAN ->
-                    "阿里云 AccessKey ID";
-            case VOLCENGINE -> "火山引擎 AccessKey ID";
-            case TENCENT -> "腾讯云 SecretId";
-            case BAIDU -> "百度智能云 Access Key ID";
-            case GEMINI_BILLING -> "Access Token";
-            default -> "API Key";
+                    I18n.t("阿里云 AccessKey ID");
+            case VOLCENGINE -> I18n.t("火山引擎 AccessKey ID");
+            case TENCENT -> I18n.t("腾讯云 SecretId");
+            case BAIDU -> I18n.t("百度智能云 Access Key ID");
+            case GEMINI_BILLING -> I18n.t("Access Token");
+            default -> I18n.t("API Key");
         };
     }
 
@@ -332,12 +319,12 @@ public enum ProviderId {
     public String getSecretFieldLabel() {
         return switch (this) {
             case BAILIAN_ACCOUNT, BAILIAN_ACCOUNT_INTL, BAILIAN_BILLING, QWEN_ACCOUNT, BAILIAN_TOKENPLAN ->
-                    "阿里云 AccessKey Secret";
-            case VOLCENGINE -> "火山引擎 Secret Access Key";
-            case TENCENT -> "腾讯云 SecretKey";
-            case BAIDU -> "百度智能云 Secret Access Key";
-            case GEMINI_BILLING -> "Refresh Token";
-            default -> "Secret";
+                    I18n.t("阿里云 AccessKey Secret");
+            case VOLCENGINE -> I18n.t("火山引擎 Secret Access Key");
+            case TENCENT -> I18n.t("腾讯云 SecretKey");
+            case BAIDU -> I18n.t("百度智能云 Secret Access Key");
+            case GEMINI_BILLING -> I18n.t("Refresh Token");
+            default -> I18n.t("Secret");
         };
     }
 
@@ -345,34 +332,34 @@ public enum ProviderId {
     public String getKeyPrompt() {
         return switch (this) {
             case BAILIAN_ACCOUNT, BAILIAN_ACCOUNT_INTL, BAILIAN_BILLING, QWEN_ACCOUNT, BAILIAN_TOKENPLAN ->
-                    "LTAI…（阿里云控制台右上角头像 → AccessKey 管理；推荐用 RAM 只读子账号密钥）";
+                    I18n.t("LTAI…（阿里云控制台右上角头像 → AccessKey 管理；推荐用 RAM 只读子账号密钥）");
             case VOLCENGINE ->
-                    "AKLT…（火山引擎控制台右上角头像 → API 访问密钥）";
+                    I18n.t("AKLT…（火山引擎控制台右上角头像 → API 访问密钥）");
             case TENCENT ->
-                    "AKID…（腾讯云控制台 → 访问管理 → API 密钥管理）";
+                    I18n.t("AKID…（腾讯云控制台 → 访问管理 → API 密钥管理）");
             case BAIDU ->
-                    "b8b4…（百度智能云控制台 → 安全认证 → 访问密钥 AK/SK）";
+                    I18n.t("b8b4…（百度智能云控制台 → 安全认证 → 访问密钥 AK/SK）");
             case GEMINI_BILLING ->
-                    "访问令牌（可点击「通过 Google 浏览器授权」获取，或手动 gcloud auth print-access-token）";
+                    I18n.t("访问令牌（可点击「通过 Google 浏览器授权」获取，或手动 gcloud auth print-access-token）");
             case XAI ->
-                    "（console.x.ai → Billing → API Keys 创建，注意不是模型调用 Key）";
+                    I18n.t("（console.x.ai → Billing → API Keys 创建，注意不是模型调用 Key）");
             case FIREWORKS ->
-                    "（app.fireworks.ai → Settings → API Keys 创建，须在「附加参数」填 account_id=xxx）";
+                    I18n.t("（app.fireworks.ai → Settings → API Keys 创建，须在「附加参数」填 account_id=xxx）");
             case ZENMUX ->
-                    "（ZenMux 控制台 → 平台/管理 创建 Management API Key，不是 PAYG Key 或订阅 Key）";
+                    I18n.t("（ZenMux 控制台 → 平台/管理 创建 Management API Key，不是 PAYG Key 或订阅 Key）");
             case COMMANDCODE ->
-                    "（commandcode.ai 控制台创建 API 密钥）";
+                    I18n.t("（commandcode.ai 控制台创建 API 密钥）");
             case MODELSCOPE ->
-                    "ms-…（modelscope.cn 控制台 → 访问令牌 生成）";
+                    I18n.t("ms-…（modelscope.cn 控制台 → 访问令牌 生成）");
             case NOVITA ->
-                    "（novita.ai 控制台 → API Keys 创建，Bearer 认证）";
+                    I18n.t("（novita.ai 控制台 → API Keys 创建，Bearer 认证）");
             case FAL ->
-                    "（fal.ai 控制台创建带 READONLY/BILLING 权限的 API Key）";
+                    I18n.t("（fal.ai 控制台创建带 READONLY/BILLING 权限的 API Key）");
             case HYPERBOLIC ->
-                    "（hyperbolic.xyz 控制台 → API Keys 创建，Bearer 认证）";
+                    I18n.t("（hyperbolic.xyz 控制台 → API Keys 创建，Bearer 认证）");
             case VAST ->
-                    "（console.vast.ai → Keys 页面创建，建议 scoped key 仅含 user_read 权限）";
-            default -> "sk-…（仅保存在本机）";
+                    I18n.t("（console.vast.ai → Keys 页面创建，建议 scoped key 仅含 user_read 权限）");
+            default -> I18n.t("sk-…（仅保存在本机）");
         };
     }
 
@@ -380,15 +367,15 @@ public enum ProviderId {
     public String getSecretPrompt() {
         return switch (this) {
             case BAILIAN_ACCOUNT, BAILIAN_ACCOUNT_INTL, BAILIAN_BILLING, QWEN_ACCOUNT, BAILIAN_TOKENPLAN ->
-                    "与上方 AccessKey ID 配对的 AccessKey Secret（创建时仅完整显示一次，妥善保存）";
+                    I18n.t("与上方 AccessKey ID 配对的 AccessKey Secret（创建时仅完整显示一次，妥善保存）");
             case VOLCENGINE ->
-                    "与上方 AccessKey ID 配对的 Secret Access Key";
+                    I18n.t("与上方 AccessKey ID 配对的 Secret Access Key");
             case TENCENT ->
-                    "与上方 SecretId 配对的 SecretKey";
+                    I18n.t("与上方 SecretId 配对的 SecretKey");
             case BAIDU ->
-                    "与上方 Access Key ID 配对的 Secret Access Key";
+                    I18n.t("与上方 Access Key ID 配对的 Secret Access Key");
             case GEMINI_BILLING ->
-                    "刷新令牌（浏览器授权后自动填充，用于自动续期）";
+                    I18n.t("刷新令牌（浏览器授权后自动填充，用于自动续期）");
             default -> null;
         };
     }

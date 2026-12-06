@@ -1,5 +1,7 @@
 package com.aibalance.model;
 
+import com.aibalance.i18n.I18n;
+
 /**
  * 计费形态：账户使用哪一种付费方式。
  * <ul>
@@ -27,10 +29,10 @@ public enum BillingMode {
     }
 
     public String getLabel() {
-        return label;
+        return I18n.t(label);
     }
 
     public String getDescription() {
-        return description;
+        return I18n.t(description);
     }
 }

@@ -1,5 +1,6 @@
 package com.aibalance.model;
 
+import com.aibalance.i18n.I18n;
 import java.util.EnumSet;
 
 /**
@@ -27,7 +28,7 @@ public enum ProviderCapability {
     }
 
     public String getLabel() {
-        return label;
+        return I18n.t(label);
     }
 
     public String getColor() {
