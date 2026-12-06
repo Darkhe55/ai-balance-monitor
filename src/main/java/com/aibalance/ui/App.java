@@ -256,7 +256,8 @@ public final class App extends Application {
                     stage.show();
                     stage.toFront();
                 },
-                light);
+                light,
+                configStore.configFile().getParent());
         mainView.setBallView(ballView);
         ballView.setAutoCollapseEnabled(cfg.isAutoCollapseBall());
 

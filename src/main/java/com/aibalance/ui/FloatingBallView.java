@@ -28,6 +28,7 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -162,6 +163,8 @@ public final class FloatingBallView {
     private final Stage ownerStage;
     private final Supplier<List<BallRow>> dataSupplier;
     private final Runnable onRestore;
+    /** 应用数据目录：悬浮球位置等界面状态落盘于此（可为 {@code null} 表示不持久化）。 */
+    private final Path dataDir;
     private boolean lightTheme;
     /** 悬浮球场景（主题切换需动态挂载/卸载亮色样式表）。 */
     private Scene scene;
@@ -213,11 +216,12 @@ public final class FloatingBallView {
     private boolean snapshotNoCollapse;
 
     public FloatingBallView(Stage ownerStage, Supplier<List<BallRow>> dataSupplier,
-                            Runnable onRestore, boolean lightTheme) {
+                            Runnable onRestore, boolean lightTheme, Path dataDir) {
         this.ownerStage = ownerStage;
         this.dataSupplier = dataSupplier;
         this.onRestore = onRestore;
         this.lightTheme = lightTheme;
+        this.dataDir = dataDir;
 
         stage = new Stage();
         // 真透明窗口：Windows 下 UNDECORATED 不透出桌面背景（会露出白/黑底方块），必须 TRANSPARENT
@@ -328,6 +332,10 @@ public final class FloatingBallView {
         ballPane.setOnMouseReleased(e -> {
             if (!panelMode) {
                 releaseBall(dragged);
+                if (dragged) {
+                    // 拖动结束即落盘：下次启动/再次显示悬浮球时回到这个位置
+                    saveBallPosition();
+                }
             }
         });
         ballPane.setOnMouseClicked(e -> {
@@ -779,7 +787,7 @@ public final class FloatingBallView {
             if (initX >= 0 && initY >= 0) {
                 stage.setX(initX);
                 stage.setY(initY);
-            } else {
+            } else if (!restoreBallPosition()) {
                 Rectangle2D sb = Screen.getPrimary().getVisualBounds();
                 stage.setX(sb.getMaxX() - BALL_SIZE - EDGE_GAP - 16);
                 stage.setY(sb.getMaxY() - BALL_SIZE - EDGE_GAP - 40);
@@ -793,6 +801,39 @@ public final class FloatingBallView {
         WinTrayHacks.hideBallFromTaskbar(stage.getTitle());
         updateBallStatusDot();
         releaseBall(false);
+    }
+
+    /**
+     * 恢复上次退出时球的位置。
+     *
+     * <p>按当前屏幕可视区重新钳制：换显示器、分辨率或任务栏高度变化后，
+     * 旧坐标也不会把球甩到可视区之外。
+     *
+     * @return 是否成功恢复（没有历史位置时返回 false，调用方走默认角落）
+     */
+    private boolean restoreBallPosition() {
+        double[] saved = UiStateStore.loadBallPosition(dataDir);
+        if (saved == null) {
+            return false;
+        }
+        moveStageClamped(saved[0], saved[1]);
+        return true;
+    }
+
+    /** 记录球的当前位置，供下次启动恢复。 */
+    private void saveBallPosition() {
+        UiStateStore.saveBallPosition(dataDir, stage.getX(), stage.getY());
+    }
+
+    /** 供无头验证钩子：把球移到指定屏幕位置并落盘（等价于拖动结束）。 */
+    void moveBallTo(double x, double y) {
+        moveStageClamped(x, y);
+        saveBallPosition();
+    }
+
+    /** 供无头验证钩子：当前球的屏幕位置（左上角坐标）。 */
+    double[] ballPosition() {
+        return new double[]{stage.getX(), stage.getY()};
     }
 
     /** 主窗口隐藏到悬浮球（供 MainView 按钮调用）。 */
