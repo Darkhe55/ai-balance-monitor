@@ -43,11 +43,13 @@ public final class AccountConfig {
     private String baseUrl;
     /** 计费形态（BillingMode 枚举名）；为 null 时按厂商默认（双计费厂商默认自动识别） */
     private String billingMode;
-    /** 卡片展示条目（有序的条目 key 列表，key = "能力名|标签"，如 "QUOTA|模型 gpt-4o 配额"）；
-     *  null / 空 = 展示该账户最近快照的全部条目（顺序按快照返回）。 */
+    /** 卡片展示条目（有序 key 列表，key = "能力名|标签" 或 "detail|标签"，如 "QUOTA|模型 gpt-4o 配额"）。
+     *  null = 尚未配置，默认展示最近快照的全部条目（顺序按快照返回）；
+     *  非 null（包括空列表 []）= 用户的明确选择，空列表表示所有条目都不展示。 */
     private java.util.List<String> displayEntries;
-    /** 展示条目的形式配置：key（同 displayEntries 的 key）→ "BAR"（进度条）/ "TEXT"（文字）。
-     *  未在映射中的条目使用默认形式：带百分比的 metric 用进度条，其余用文字。 */
+    /** 展示条目的形式配置：key → "BAR"（进度条）/ "TEXT"（文字）。
+     *  未勾选条目的形式也会保存，以便以后重新勾选时沿用；未在映射中的条目使用默认形式：
+     *  带百分比的 metric 用进度条，其余用文字。 */
     private java.util.Map<String, String> entryModes;
     private boolean enabled = true;
 

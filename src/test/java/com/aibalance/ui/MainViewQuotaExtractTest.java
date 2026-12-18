@@ -200,6 +200,12 @@ class MainViewQuotaExtractTest {
     }
 
     @Test
+    void emptyDisplayEntriesHidesAllQuotaRowsFromBall() {
+        // 用户明确全部取消勾选：悬浮球也不能回退显示所有额度行
+        assertTrue(MainView.extractQuotaRows(miniMaxSnapshot(), List.of(), null).isEmpty());
+    }
+
+    @Test
     void textModeExcludesQuotaRowFromBall() {
         // 把周窗口设为文字形式：悬浮球不生成该进度条行，但 5小时/模型 行保留
         java.util.Map<String, String> modes = java.util.Map.of("detail|周窗口", "TEXT");

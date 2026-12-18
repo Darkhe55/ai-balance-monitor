@@ -45,7 +45,7 @@ final class DisplayEntriesDialog {
     private static final String DETAIL_GROUP_TITLE = "明细";
     private static final String DETAIL_GROUP_COLOR = "#8A8F9E";
 
-    /** 保存结果：可见条目 key 列表 + 每个可见条目的展示形式（BAR/TEXT）。 */
+    /** 保存结果：可见条目 key 列表（仅勾选项）+ 所有条目的展示形式（BAR/TEXT，未勾选也保存）。 */
     record Result(List<String> keys, Map<String, String> modes) {
     }
 
@@ -59,6 +59,44 @@ final class DisplayEntriesDialog {
     }
 
     private DisplayEntriesDialog() {
+    }
+
+    /**
+     * 初始勾选集合：未配置过（null）表示默认全部展示，因此全部条目都勾选；
+     * 明确保存过的列表（包括空列表）只勾选其中仍存在的条目，空列表即全部不勾选。
+     */
+    static java.util.Set<String> initialSelection(List<String> entryKeys, List<String> savedOrder) {
+        if (savedOrder == null) {
+            return new java.util.LinkedHashSet<>(entryKeys == null ? List.of() : entryKeys);
+        }
+        return new java.util.LinkedHashSet<>(savedOrder);
+    }
+
+    /** 保存时的纯数据状态（不依赖 JavaFX 控件，便于单元测试）。 */
+    record RowState(String key, boolean selected, String mode) {
+    }
+
+    /**
+     * 构造保存结果：keys 只包含勾选项；modes 总是保存所有条目的形式（包括未勾选），
+     * 否则未勾选条目重新打开或以后重新勾选时会丢失进度条/文字选择。
+     */
+    static Result resultFor(List<RowState> states) {
+        List<String> visible = new ArrayList<>();
+        Map<String, String> modes = new LinkedHashMap<>();
+        if (states != null) {
+            for (RowState state : states) {
+                if (state == null || state.key() == null) {
+                    continue;
+                }
+                if (state.selected()) {
+                    visible.add(state.key());
+                }
+                String mode = EntryFormat.MODE_BAR.equals(state.mode())
+                        ? EntryFormat.MODE_BAR : EntryFormat.MODE_TEXT;
+                modes.put(state.key(), mode);
+            }
+        }
+        return new Result(visible, modes);
     }
 
     /** 打开对话框；返回用户保存的有序条目 key 列表（仅勾选项）与形式映射，取消返回 empty。 */
@@ -127,12 +165,10 @@ final class DisplayEntriesDialog {
 
         dialog.setHeaderText(I18n.t("勾选要在账户卡片展示的内容；每行可选择「进度条」或「文字」形式（条目来自该账户最近一次查询结果）"));
 
-        // 已保存配置：key 集合 → 勾选状态（行顺序以当前快照为准；用户可再调整）
-        java.util.Set<String> saved = new java.util.HashSet<>();
+        // 未配置（null）时默认全部展示 → 全部勾选；空列表是明确的“全不选”
         List<String> savedOrder = account.getDisplayEntries();
-        if (savedOrder != null) {
-            saved.addAll(savedOrder);
-        }
+        java.util.Set<String> saved = initialSelection(
+                entries.stream().map(Entry::key).toList(), savedOrder);
         boolean sortable = entries.size() <= MAX_SORTABLE;
 
         // 有序条目行（key → 勾选框 + 形式下拉）；勾选/形式状态持久，交换顺序由 swap 回调驱动
@@ -194,17 +230,14 @@ final class DisplayEntriesDialog {
             if (bt != saveType) {
                 return null;
             }
-            List<String> out = new ArrayList<>();
-            Map<String, String> modes = new LinkedHashMap<>();
+            List<RowState> states = new ArrayList<>();
             for (Row r : rows) {
-                if (r.check().isSelected()) {
-                    out.add(r.key());
-                    String mode = barModeLabel().equals(r.modeBox().getValue())
-                            ? EntryFormat.MODE_BAR : EntryFormat.MODE_TEXT;
-                    modes.put(r.key(), mode);
-                }
+                // 形式选择与勾选状态独立：未勾选的行也保存 BAR/TEXT，避免退回默认文字
+                String mode = barModeLabel().equals(r.modeBox().getValue())
+                        ? EntryFormat.MODE_BAR : EntryFormat.MODE_TEXT;
+                states.add(new RowState(r.key(), r.check().isSelected(), mode));
             }
-            return new Result(out, modes);
+            return resultFor(states);
         });
         return dialog;
     }

@@ -249,30 +249,39 @@ public final class AccountCard extends VBox {
         if (details.size() > 5) {
             details = details.subList(0, 5);
         }
-        for (BalanceSnapshot.DetailLine line : details) {
-            // 用户为明细选择「进度条」且值含可解析的「剩余 X%」时，渲染为小进度条；否则文字行
-            if (EntryFormat.detailWantsBar(account.getEntryModes(), line.key(), line.value())) {
-                detailsBox.getChildren().add(buildDetailBarRow(line));
-            } else {
-                // 标签与值来自后端 provider 包：匹配逻辑用原文，显示时再翻译
-                Label label = new Label(I18n.t(line.label()));
-                label.getStyleClass().add("detail-label");
-                // 主界面时间统一为本地绝对时间（如 11-23 08:00），避免直接暴露 ISO/epoch
-                Label value = new Label(I18n.t(TimeFormat.forDetail(line.label(), line.value())));
-                value.getStyleClass().add("detail-value");
-                value.setMaxWidth(200);
-                value.setWrapText(true);
-                Region spacer = new Region();
-                HBox.setHgrow(spacer, Priority.ALWAYS);
-                HBox row = new HBox(8, label, spacer, value);
-                row.setAlignment(Pos.CENTER_LEFT);
-                detailsBox.getChildren().add(row);
-            }
-        }
         if (details.isEmpty()) {
-            Label none = new Label(I18n.t("暂无明细"));
-            none.getStyleClass().add("detail-label");
-            detailsBox.getChildren().add(none);
+            // 用户明确配置过展示条目但一条明细都没选中：整块隐藏，不显示“暂无明细”占位
+            boolean explicitlyConfigured = account.getDisplayEntries() != null;
+            detailsBox.setVisible(!explicitlyConfigured);
+            detailsBox.setManaged(!explicitlyConfigured);
+            if (!explicitlyConfigured) {
+                Label none = new Label(I18n.t("暂无明细"));
+                none.getStyleClass().add("detail-label");
+                detailsBox.getChildren().add(none);
+            }
+        } else {
+            detailsBox.setVisible(true);
+            detailsBox.setManaged(true);
+            for (BalanceSnapshot.DetailLine line : details) {
+                // 用户为明细选择「进度条」且值含可解析的「剩余 X%」时，渲染为小进度条；否则文字行
+                if (EntryFormat.detailWantsBar(account.getEntryModes(), line.key(), line.value())) {
+                    detailsBox.getChildren().add(buildDetailBarRow(line));
+                } else {
+                    // 标签与值来自后端 provider 包：匹配逻辑用原文，显示时再翻译
+                    Label label = new Label(I18n.t(line.label()));
+                    label.getStyleClass().add("detail-label");
+                    // 主界面时间统一为本地绝对时间（如 11-23 08:00），避免直接暴露 ISO/epoch
+                    Label value = new Label(I18n.t(TimeFormat.forDetail(line.label(), line.value())));
+                    value.getStyleClass().add("detail-value");
+                    value.setMaxWidth(200);
+                    value.setWrapText(true);
+                    Region spacer = new Region();
+                    HBox.setHgrow(spacer, Priority.ALWAYS);
+                    HBox row = new HBox(8, label, spacer, value);
+                    row.setAlignment(Pos.CENTER_LEFT);
+                    detailsBox.getChildren().add(row);
+                }
+            }
         }
 
         updatedLabel.setText(I18n.t("更新于 ") + TIME_FMT.format(snap.fetchedAt()));
@@ -287,7 +296,8 @@ public final class AccountCard extends VBox {
     }
 
     /** 能力区块渲染：每个 MetricBlock 一行（能力色点 + 标签 + 数值），percent 时追加小进度条。
-     *  按账户「展示条目」配置（具体数据条目 key 列表）过滤 + 排序；未配置时展示全部，顺序按快照返回。 */
+     *  按账户「展示条目」配置（具体数据条目 key 列表）过滤 + 排序；null 未配置时展示全部，
+     *  空列表（明确全不选）或没有勾选任何能力区块时整块隐藏。 */
     private void updateMetrics(BalanceSnapshot snap) {
         List<BalanceSnapshot.MetricBlock> metrics = filterMetrics(snap.metrics(), account.getDisplayEntries());
         if (metrics == null || metrics.isEmpty()) {
@@ -415,7 +425,9 @@ public final class AccountCard extends VBox {
 
     /**
      * 按「展示条目」配置（条目 key 列表）过滤 + 排序能力区块：
-     * 未配置返回全部；配置后仅返回勾选条目且保持用户顺序；若配置与实际数据完全脱节（如接口结构变化）回退显示全部。
+     * null 未配置返回全部；空列表（用户明确全不选）返回空；配置后仅返回勾选条目且保持用户顺序。
+     * 配置里只有明细 key（没有任何能力区块 key）时表示用户未勾选任何能力区块 → 返回空；
+     * 若确有本类别 key 但均与实际数据脱节（接口结构变化），回退显示全部。
      * 静态包内方法以便单元测试。
      */
     static List<BalanceSnapshot.MetricBlock> filterMetrics(
@@ -423,8 +435,11 @@ public final class AccountCard extends VBox {
         if (metrics == null || metrics.isEmpty()) {
             return metrics == null ? java.util.List.of() : metrics;
         }
-        if (configuredKeys == null || configuredKeys.isEmpty()) {
+        if (configuredKeys == null) {
             return metrics;
+        }
+        if (configuredKeys.isEmpty() || !hasCategorySelector(configuredKeys, false)) {
+            return java.util.List.of();
         }
         java.util.Map<String, BalanceSnapshot.MetricBlock> byKey = new java.util.HashMap<>();
         for (BalanceSnapshot.MetricBlock m : metrics) {
@@ -445,7 +460,9 @@ public final class AccountCard extends VBox {
 
     /**
      * 按「展示条目」配置（条目 key 列表，含 "detail|标签"）过滤 + 排序明细行：
-     * 未配置返回全部；配置后仅返回勾选明细且保持用户顺序；配置与实际数据脱节时回退显示全部。
+     * null 未配置返回全部；空列表（用户明确全不选）返回空；配置后仅返回勾选明细且保持用户顺序。
+     * 配置里只有能力区块 key（没有 detail| 开头的 key）时表示用户未勾选任何明细 → 返回空；
+     * 若确有明细 key 但均与实际数据脱节（接口结构变化），回退显示全部。
      * 静态包内方法以便单元测试。
      */
     static List<BalanceSnapshot.DetailLine> filterDetails(
@@ -453,8 +470,11 @@ public final class AccountCard extends VBox {
         if (details == null || details.isEmpty()) {
             return details == null ? java.util.List.of() : details;
         }
-        if (configuredKeys == null || configuredKeys.isEmpty()) {
+        if (configuredKeys == null) {
             return details;
+        }
+        if (configuredKeys.isEmpty() || !hasCategorySelector(configuredKeys, true)) {
+            return java.util.List.of();
         }
         java.util.Map<String, BalanceSnapshot.DetailLine> byKey = new java.util.HashMap<>();
         for (BalanceSnapshot.DetailLine d : details) {
@@ -471,6 +491,20 @@ public final class AccountCard extends VBox {
             }
         }
         return ordered.isEmpty() ? details : ordered;
+    }
+
+    /** 配置中是否存在指定类别的条目 key：明细以 "detail|" 开头，能力区块为其他非空 key。 */
+    private static boolean hasCategorySelector(java.util.List<String> configuredKeys, boolean details) {
+        for (String key : configuredKeys) {
+            if (key == null || key.isBlank()) {
+                continue;
+            }
+            boolean isDetailKey = key.strip().startsWith("detail|");
+            if (isDetailKey == details) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String buildCaption(BalanceSnapshot snap) {
