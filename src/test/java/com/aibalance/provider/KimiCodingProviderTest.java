@@ -78,6 +78,7 @@ class KimiCodingProviderTest {
         assertEquals(43.0, snap.primaryAmount(), 1e-9);
         assertNull(snap.message());
         assertNull(detail(snap, "5 小时窗口"));
+        assertEquals("5 小时重置", snap.details().get(0).label());
         assertEquals("2026-09-23T04:08:05.435444Z", detail(snap, "5 小时重置"));
 
         assertTrue(detail(snap, "月总额度").contains("已用 15.6%"));
@@ -106,10 +107,31 @@ class KimiCodingProviderTest {
         assertEquals(60.0, snap.primaryAmount(), 1e-9);
         assertEquals("5 小时窗口剩余", snap.primaryLabel());
         assertNull(detail(snap, "5 小时窗口"));
+        assertEquals("5 小时重置", snap.details().get(0).label());
         assertEquals("2026-09-23T04:08:05Z", detail(snap, "5 小时重置"));
         assertTrue(detail(snap, "周窗口").contains("剩余 75.0%"));
         assertEquals("2026-09-26T00:00:00Z", detail(snap, "周窗口重置"));
         assertTrue(detail(snap, "月总额度").contains("剩余 50.0%"));
+    }
+
+    @Test
+    void weeklyBecomesPrimaryWhenFiveHourIsMissingAndWeeklyIsShorterThanMonth() throws Exception {
+        String body = """
+                {"usages": {
+                   "limit_week": {"used_ratio": 0.25, "reset_time": "2026-09-26T00:00:00Z"},
+                   "limit_month_total": {"used_ratio": 0.1559,
+                                         "reset_time": "2026-12-01T00:00:00Z"}
+                 }}
+                """;
+        BalanceSnapshot snap = KimiCodingProvider.fromJson(
+                "k7", "Kimi Code", MAPPER.readTree(body));
+
+        assertEquals(BalanceSnapshot.Status.OK, snap.status());
+        assertEquals(75.0, snap.primaryAmount(), 1e-9);
+        assertEquals("周窗口剩余", snap.primaryLabel());
+        assertEquals("周窗口重置", snap.details().get(0).label());
+        assertNull(detail(snap, "周窗口"));
+        assertTrue(detail(snap, "月总额度").contains("剩余 84.4%"));
     }
 
     @Test

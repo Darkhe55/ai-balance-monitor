@@ -147,6 +147,27 @@ class MiniMaxProviderTest {
     }
 
     @Test
+    void weeklyWindowBecomesPrimaryWhenFiveHourIsMissing() throws Exception {
+        String body = """
+                {"model_remains": [
+                  {"model_name": "general",
+                   "current_weekly_remaining_percent": 30,
+                   "weekly_end_time": 1791734400000}
+                ]}
+                """;
+        BalanceSnapshot snap = MiniMaxProvider.fromJson(
+                "m7", "MiniMax 套餐", MAPPER.readTree(body));
+
+        assertEquals(BalanceSnapshot.Status.OK, snap.status());
+        assertEquals(30.0, snap.primaryAmount(), 1e-9);
+        assertEquals(30.0, snap.percent(), 1e-9);
+        assertEquals("周窗口剩余", snap.primaryLabel());
+        // 周窗口成为主进度条后不再重复生成「周窗口」明细条，重置时间排在最前
+        assertEquals("周窗口重置", snap.details().get(0).label());
+        assertTrue(snap.details().stream().noneMatch(l -> l.label().equals("周窗口")));
+    }
+
+    @Test
     void bizRejectedDetectsBaseRespErrorCode() throws Exception {
         // 实测：套餐接口 HTTP 恒 200，业务错误在 base_resp.status_code（1004=鉴权失败）
         assertTrue(MiniMaxProvider.bizRejected(

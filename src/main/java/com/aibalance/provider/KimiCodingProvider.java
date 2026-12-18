@@ -120,20 +120,20 @@ public final class KimiCodingProvider implements BalanceProvider {
                     .message("未解析到会员额度窗口（请使用 Kimi Code 控制台创建的 API Key）").build();
         }
 
-        // 主进度条优先 5 小时窗口（与 MiniMax / OpenCode Go 一致）；仅在没有 5 小时数据时回退其他窗口。
+        // 主进度条取当前可用的最小周期：5 小时 > 周 > 月（月总额度优先于月 Code 额度）。
         // 主窗口是卡片顶部与悬浮球账户级主进度条的来源，不再重复写入可配置明细。
         UsageWindow primary = fiveHour != null ? fiveHour
-                : monthlyTotal != null ? monthlyTotal
-                : monthlyCode != null ? monthlyCode : weekly;
+                : weekly != null ? weekly
+                : monthlyTotal != null ? monthlyTotal : monthlyCode;
         String primaryLabel;
         if (fiveHour != null) {
             primaryLabel = "5 小时窗口剩余";
+        } else if (weekly != null) {
+            primaryLabel = "周窗口剩余";
         } else if (monthlyTotal != null) {
             primaryLabel = "月总额度剩余";
-        } else if (monthlyCode != null) {
-            primaryLabel = "月 Code 额度剩余";
         } else {
-            primaryLabel = "周窗口剩余";
+            primaryLabel = "月 Code 额度剩余";
         }
         double remaining = remainingPercent(primary.usedPercent);
 

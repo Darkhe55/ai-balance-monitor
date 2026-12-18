@@ -298,21 +298,28 @@ public final class GlmProvider implements BalanceProvider {
 
         BalanceSnapshot.Builder builder = BalanceSnapshot.ok(ProviderId.GLM, accountId, accountName)
                 .label("Coding Plan 额度").currency("%");
-        if (plan != null && !plan.isBlank()) {
-            builder.detail("套餐档位", plan);
-        }
         if (windows.isEmpty()) {
             return BalanceSnapshot.of(ProviderId.GLM, accountId, accountName,
                     BalanceSnapshot.Status.ERROR)
                     .message("未解析到额度窗口（非 Coding Plan 套餐 Key？）").build();
         }
 
+        // windows 已按周期分钟数升序排列，primary 即当前可用的最小周期（不固定假设 5 小时）。
         QuotaWindow primary = windows.get(0);
-        builder.amount(100.0 - primary.percentage);
-        builder.percent(100.0 - primary.percentage);
-        builder.message(String.format("5 小时窗口剩余 %.0f%%", 100.0 - primary.percentage));
+        double remaining = Math.max(0.0, Math.min(100.0, 100.0 - primary.percentage));
+        builder.amount(remaining);
+        builder.percent(remaining);
+        builder.message(String.format("%s剩余 %.0f%%", primary.kind, remaining));
+        // 主窗口的重置时间必须先写入明细，才能默认紧贴在主进度条正下方；
+        // 主窗口的额度内容不再重复生成明细条（与其他套餐卡片一致）。
+        addPrimaryReset(builder, primary);
+        if (plan != null && !plan.isBlank()) {
+            builder.detail("套餐档位", plan);
+        }
         for (QuotaWindow w : windows) {
-            builder.detail(windowLabel(w), windowText(w));
+            if (w != primary) {
+                builder.detail(windowLabel(w), windowText(w));
+            }
         }
         builder.detail("计量口径", "积分(credits) 或 tokens，以接口返回为准");
         return builder.build();
@@ -330,14 +337,7 @@ public final class GlmProvider implements BalanceProvider {
         Double usage = JsonSupport.number(lim, "usage");
         Long nextReset = longValue(lim, "nextResetTime");
 
-        String windowKind;
-        if ("TIME_LIMIT".equals(type)) {
-            windowKind = "MCP";
-        } else if (durationMinutes == null) {
-            windowKind = "窗口";
-        } else {
-            windowKind = durationMinutes <= 360 ? "5 小时窗口" : "周窗口";
-        }
+        String windowKind = windowKindFrom(type, durationMinutes);
         if (percentage == null && usage != null && currentValue != null && currentValue > 0) {
             percentage = usage / currentValue * 100.0;
         }
@@ -351,6 +351,43 @@ public final class GlmProvider implements BalanceProvider {
             percentage = 0.0;
         }
         return new QuotaWindow(windowKind, percentage, remaining, durationMinutes, nextReset);
+    }
+
+    /** 周期名称按实际 duration 生成，避免把非 5 小时窗口误标成 5 小时或周窗口。 */
+    private static String windowKindFrom(String type, Double durationMinutes) {
+        if ("TIME_LIMIT".equals(type)) {
+            return "MCP";
+        }
+        if (durationMinutes == null) {
+            return "窗口";
+        }
+        if (Math.abs(durationMinutes - 300.0) <= 30.0) {
+            return "5 小时窗口";
+        }
+        if (Math.abs(durationMinutes - 1440.0) <= 60.0) {
+            return "日窗口";
+        }
+        if (Math.abs(durationMinutes - 10080.0) <= 1440.0) {
+            return "周窗口";
+        }
+        if (Math.abs(durationMinutes - 43200.0) <= 4320.0) {
+            return "月窗口";
+        }
+        if (durationMinutes % 1440.0 == 0.0) {
+            return (long) (durationMinutes / 1440.0) + " 天窗口";
+        }
+        if (durationMinutes % 60.0 == 0.0) {
+            return (long) (durationMinutes / 60.0) + " 小时窗口";
+        }
+        return Math.round(durationMinutes) + " 分钟窗口";
+    }
+
+    private static void addPrimaryReset(BalanceSnapshot.Builder builder, QuotaWindow primary) {
+        if (primary.nextReset == null) {
+            return;
+        }
+        String label = "5 小时窗口".equals(primary.kind) ? "5 小时重置" : primary.kind + "重置";
+        builder.detail(label, RESET_FMT.format(Instant.ofEpochMilli(primary.nextReset)));
     }
 
     private static Double parseDurationMinutes(JsonNode lim) {

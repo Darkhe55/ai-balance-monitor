@@ -38,8 +38,11 @@ class GlmProviderTest {
         assertEquals(59.5, snap.primaryAmount(), 1e-9);
         assertEquals("%", snap.primaryCurrency());
         assertEquals("Coding Plan 额度", snap.primaryLabel());
+        assertEquals("5 小时窗口剩余 60%", snap.message());
+        // 主窗口（5 小时）不再重复生成额度明细，重置时间紧贴进度条排在最前
+        assertEquals("5 小时重置", snap.details().get(0).label());
         assertTrue(snap.details().stream().anyMatch(l -> l.label().equals("套餐档位") && l.value().equals("Pro")));
-        assertTrue(snap.details().stream().anyMatch(l -> l.label().contains("5 小时窗口")));
+        assertTrue(snap.details().stream().noneMatch(l -> l.label().contains("5 小时窗口")));
         assertTrue(snap.details().stream().anyMatch(l -> l.label().contains("周窗口")));
         assertTrue(snap.details().stream().anyMatch(l -> l.label().contains("MCP")));
     }
@@ -60,8 +63,34 @@ class GlmProviderTest {
 
         assertEquals(BalanceSnapshot.Status.OK, snap.status());
         assertEquals(90.0, snap.primaryAmount(), 1e-9);
+        assertEquals("5 小时窗口剩余 90%", snap.message());
         assertTrue(snap.details().stream().anyMatch(l -> l.label().equals("套餐档位") && l.value().equals("Lite")));
-        assertTrue(snap.details().stream().anyMatch(l -> l.value().contains("剩余 1800")));
+        assertTrue(snap.details().stream().noneMatch(l -> l.label().contains("5 小时窗口")));
+    }
+
+    @Test
+    void weeklyWindowBecomesPrimaryWhenItIsTheShortestWindow() throws Exception {
+        String body = """
+                {"data": {
+                  "planName": "Pro",
+                  "limits": [
+                    {"type": "TOKENS_LIMIT", "duration": 10080, "percentage": 52.0,
+                     "remaining": 19200000, "nextResetTime": 1760400000000},
+                    {"type": "TOKENS_LIMIT", "duration": 43200, "percentage": 30.0,
+                     "remaining": 28000000, "nextResetTime": 1763000000000}
+                  ]
+                }}
+                """;
+        BalanceSnapshot snap = GlmProvider.fromJson(
+                "a8", "GLM 周套餐", MAPPER.readTree(body));
+
+        assertEquals(BalanceSnapshot.Status.OK, snap.status());
+        assertEquals(48.0, snap.primaryAmount(), 1e-9);
+        assertEquals(48.0, snap.percent(), 1e-9);
+        assertEquals("周窗口剩余 48%", snap.message());
+        assertEquals("周窗口重置", snap.details().get(0).label());
+        assertTrue(snap.details().stream().noneMatch(l -> l.label().equals("周窗口")));
+        assertTrue(snap.details().stream().anyMatch(l -> l.label().contains("月窗口")));
     }
 
     @Test

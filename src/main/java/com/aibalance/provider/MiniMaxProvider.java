@@ -298,8 +298,7 @@ public final class MiniMaxProvider implements BalanceProvider {
                     .message("未解析到套餐窗口（非 Token Plan 订阅 Key？）").build();
         }
 
-        BalanceSnapshot.Builder builder = BalanceSnapshot.ok(pid, accountId, accountName)
-                .label("Token Plan 额度").currency("%");
+        BalanceSnapshot.Builder builder = BalanceSnapshot.ok(pid, accountId, accountName).currency("%");
         if (used5h != null) {
             // 5 小时窗口是主进度条与顶部金额的来源；标签明确为「5 小时窗口剩余」，
             // 避免用户误以为是套餐总额度。5 小时窗口内容不再重复写入说明/明细，
@@ -310,8 +309,17 @@ public final class MiniMaxProvider implements BalanceProvider {
             if (endTime != null && !endTime.isBlank()) {
                 builder.detail("5 小时重置", formatReset(endTime));
             }
+        } else {
+            // 没有 5 小时窗口时，主进度条改用当前可用的最小周期（周窗口），
+            // 周窗口的额度内容不再重复写入明细，只把重置时间紧贴主进度条放在最前。
+            builder.label("周窗口剩余");
+            builder.amount(100.0 - weeklyUsed);
+            builder.percent(100.0 - weeklyUsed);
+            if (weeklyEnd != null && !weeklyEnd.isBlank()) {
+                builder.detail("周窗口重置", formatReset(weeklyEnd));
+            }
         }
-        if (weeklyUsed != null) {
+        if (used5h != null && weeklyUsed != null) {
             builder.detail("周窗口", String.format("已用 %.0f%% · 剩余 %.0f%%", weeklyUsed, 100.0 - weeklyUsed));
             if (weeklyEnd != null && !weeklyEnd.isBlank()) {
                 builder.detail("周窗口重置", formatReset(weeklyEnd));

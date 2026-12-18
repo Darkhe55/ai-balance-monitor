@@ -100,15 +100,21 @@ public final class OpenCodeGoProvider implements BalanceProvider {
                     BalanceSnapshot.Status.ERROR).message("响应中未找到有效套餐窗口").build();
         }
 
-        // 主展示：以最近窗口（5 小时滚动）的剩余比例作为大进度条与顶部金额。
-        // 标签明确为「5 小时窗口剩余」，避免用户误以为是套餐总额度
-        builder.label("5 小时窗口剩余").currency("%").amount(primary.remainingPercent());
+        // 主展示：取当前可用的最小周期（5 小时滚动 > 每周 > 每月），而不是固定写死 5 小时。
+        // 主窗口只作为大进度条展示，不再重复加入明细；其重置时间默认排在明细最前紧贴进度条。
+        String primaryLabel = rolling != null ? "5 小时窗口剩余"
+                : weekly != null ? "每周窗口剩余" : "每月窗口剩余";
+        builder.label(primaryLabel).currency("%").amount(primary.remainingPercent());
         builder.percent(primary.remainingPercent());
+        addWindowReset(builder, primary);
 
-        // 各窗口明细：最近窗口（5 小时）已作为主进度条展示，不再重复加入明细；
-        // 仅保留更长的周/月窗口（含各自重置时间），供文字明细与悬浮球提取
-        addWindowDetail(builder, weekly, "每周窗口");
-        addWindowDetail(builder, monthly, "每月窗口");
+        // 更长的窗口保留额度明细与重置时间，供展示条目和悬浮球提取；主窗口不重复。
+        if (weekly != null && weekly != primary) {
+            addWindowDetail(builder, weekly, "每周窗口");
+        }
+        if (monthly != null && monthly != primary) {
+            addWindowDetail(builder, monthly, "每月窗口");
+        }
 
         return builder.build();
     }
@@ -130,8 +136,14 @@ public final class OpenCodeGoProvider implements BalanceProvider {
             case "monthly" -> "每月窗口";
             default -> name;
         };
+        String resetLabel = switch (name) {
+            case "rolling" -> "5 小时重置";
+            case "weekly" -> "每周窗口重置";
+            case "monthly" -> "每月窗口重置";
+            default -> displayName + "重置";
+        };
         return new Window(displayName, Math.max(0, Math.min(100, usedPercent)),
-                resetsAt == null ? null : resetsAt);
+                resetsAt == null ? null : resetsAt, resetLabel);
     }
 
     private static void addWindowDetail(BalanceSnapshot.Builder builder, Window w, String label) {
@@ -144,16 +156,24 @@ public final class OpenCodeGoProvider implements BalanceProvider {
         }
     }
 
+    private static void addWindowReset(BalanceSnapshot.Builder builder, Window w) {
+        if (w != null && w.resetsAt != null && !w.resetsAt.isBlank()) {
+            builder.detail(w.resetLabel, w.resetsAt);
+        }
+    }
+
     /** 一个套餐窗口的解析结果。 */
     private static final class Window {
         final String displayName;
         final double usedPercent;
         final String resetsAt;
+        final String resetLabel;
 
-        Window(String displayName, double usedPercent, String resetsAt) {
+        Window(String displayName, double usedPercent, String resetsAt, String resetLabel) {
             this.displayName = displayName;
             this.usedPercent = usedPercent;
             this.resetsAt = resetsAt;
+            this.resetLabel = resetLabel;
         }
 
         double remainingPercent() {

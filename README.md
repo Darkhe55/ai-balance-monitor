@@ -235,6 +235,8 @@ ai-balance-monitor/
 余额查询仅调用官方轻量查询接口（如 `/user/balance`、`/v1/models`），不调用对话模型，不产生计费消耗。
 
 **Q：Token 计划（套餐）剩余额度怎么看？**
+套餐卡片的主进度条统一取当前可用的最小额度周期：若没有 5 小时窗口，则自动改为周/月等最小窗口；该主窗口的重置时间默认紧跟主进度条下方，其他窗口继续由「展示条目」控制。
+
 智谱 GLM 显示 Coding Plan 5 小时/周窗口剩余百分比、套餐档位与重置时间；MiniMax 显示 Token Plan 5 小时/周窗口剩余百分比与重置时间；Kimi Code 会员套餐显示 5 小时、月总额度、月 Code 额度和老会员周窗口的已用/剩余与重置时间；阿里云百炼 Token Plan 显示各席位/共享包 Credits 剩余进度条；OpenRouter 账户显示 Key 额度上限/已用与 Credits 可用余额；OpenAI Admin Key 入口显示近 30 天组织级费用与用量；Claude 显示响应头配额。ChatGPT Codex、Claude 订阅、GitHub Copilot、通义百炼 Coding Plan 等依赖登录态 Cookie/OAuth 的套餐未接入，避免展示不实数据。
 
 ## 免责声明
