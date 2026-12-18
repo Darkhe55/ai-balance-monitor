@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,9 +35,9 @@ class KimiCodingProviderTest {
         // 5 小时窗口：used/limit = 40% → 剩余 60%
         assertEquals(60.0, snap.primaryAmount(), 1e-9);
         assertEquals("%", snap.primaryCurrency());
-        assertEquals("Kimi Code 会员额度", snap.primaryLabel());
-        assertTrue(detail(snap, "5 小时窗口").contains("已用 40%"));
-        assertTrue(detail(snap, "5 小时窗口").contains("剩余 60%"));
+        assertEquals("5 小时窗口剩余", snap.primaryLabel());
+        // 5 小时是卡片顶部/悬浮球账户级主进度条，不再重复生成可配置的「5 小时窗口」明细条
+        assertNull(detail(snap, "5 小时窗口"));
         assertTrue(detail(snap, "周窗口").contains("已用 24%"));
         assertTrue(detail(snap, "周窗口").contains("剩余 76%"));
     }
@@ -75,12 +74,11 @@ class KimiCodingProviderTest {
                 "k3", "Kimi Code", MAPPER.readTree(body));
 
         assertEquals(BalanceSnapshot.Status.OK, snap.status());
-        assertEquals("Kimi Code 会员额度", snap.primaryLabel());
+        assertEquals("5 小时窗口剩余", snap.primaryLabel());
         assertEquals(43.0, snap.primaryAmount(), 1e-9);
-        assertEquals("5 小时窗口剩余 43%", snap.message());
-        assertTrue(detail(snap, "5 小时窗口").contains("已用 57 / 100"));
-        assertTrue(detail(snap, "5 小时窗口").contains("剩余 43%"));
-        assertEquals("2026-09-23T04:08:05.435444Z", detail(snap, "5 小时窗口重置"));
+        assertNull(snap.message());
+        assertNull(detail(snap, "5 小时窗口"));
+        assertEquals("2026-09-23T04:08:05.435444Z", detail(snap, "5 小时重置"));
 
         assertTrue(detail(snap, "月总额度").contains("已用 15.6%"));
         assertTrue(detail(snap, "月总额度").contains("剩余 84.4%"));
@@ -106,10 +104,9 @@ class KimiCodingProviderTest {
 
         assertEquals(BalanceSnapshot.Status.OK, snap.status());
         assertEquals(60.0, snap.primaryAmount(), 1e-9);
-        assertEquals("5 小时窗口剩余 60%", snap.message());
-        assertTrue(detail(snap, "5 小时窗口").contains("已用 40.0%"));
-        assertTrue(detail(snap, "5 小时窗口").contains("剩余 60.0%"));
-        assertEquals("2026-09-23T04:08:05Z", detail(snap, "5 小时窗口重置"));
+        assertEquals("5 小时窗口剩余", snap.primaryLabel());
+        assertNull(detail(snap, "5 小时窗口"));
+        assertEquals("2026-09-23T04:08:05Z", detail(snap, "5 小时重置"));
         assertTrue(detail(snap, "周窗口").contains("剩余 75.0%"));
         assertEquals("2026-09-26T00:00:00Z", detail(snap, "周窗口重置"));
         assertTrue(detail(snap, "月总额度").contains("剩余 50.0%"));
@@ -126,8 +123,9 @@ class KimiCodingProviderTest {
 
         assertEquals(BalanceSnapshot.Status.OK, snap.status());
         assertEquals(75.0, snap.primaryAmount(), 1e-9);
-        assertEquals("月总额度剩余 75%", snap.message());
-        assertNotNull(detail(snap, "月总额度"));
+        assertEquals("月总额度剩余", snap.primaryLabel());
+        // 主窗口只保留重置时间，不重复生成月总额度明细条
+        assertNull(detail(snap, "月总额度"));
         assertEquals("2026-12-01T00:00:00Z", detail(snap, "月总额度重置"));
     }
 

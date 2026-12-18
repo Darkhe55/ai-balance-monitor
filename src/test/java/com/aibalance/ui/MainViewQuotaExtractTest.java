@@ -166,11 +166,9 @@ class MainViewQuotaExtractTest {
     void extractsKimiMonthlyQuotaRowsWithResetTimes() {
         java.time.Instant target = java.time.Instant.now().plus(java.time.Duration.ofDays(5));
         BalanceSnapshot s = BalanceSnapshot.ok(ProviderId.KIMI_CODING, "k1", "kimi")
-                .label("Kimi Code 会员额度").currency("%")
+                .label("5 小时窗口剩余").currency("%")
                 .amount(60.0).percent(60.0)
-                .message("5 小时窗口剩余 60%")
-                .detail("5 小时窗口", "已用 40% · 剩余 60%")
-                .detail("5 小时窗口重置", target.toString())
+                .detail("5 小时重置", target.toString())
                 .detail("月总额度", "已用 15% · 剩余 85%")
                 .detail("月总额度重置", target.toString())
                 .detail("月 Code 额度", "已用 0% · 剩余 100%")
@@ -178,15 +176,15 @@ class MainViewQuotaExtractTest {
                 .build();
 
         List<FloatingBallView.QuotaRow> qs = MainView.extractQuotaRows(s, null, null);
-        assertEquals(3, qs.size());
-        assertEquals("5 小时窗口", qs.get(0).label());
-        assertEquals(60.0, qs.get(0).percent(), 1e-9);
-        assertEquals("月总额度", qs.get(1).label());
-        assertEquals(85.0, qs.get(1).percent(), 1e-9);
+        // 5 小时是主进度条，不再生成第二个额度子行；只提取月总额度/月 Code 子行。
+        assertEquals(2, qs.size());
+        assertEquals("月总额度", qs.get(0).label());
+        assertEquals(85.0, qs.get(0).percent(), 1e-9);
+        assertTrue(qs.get(0).resetTime() != null);
+        assertEquals("月 Code 额度", qs.get(1).label());
+        assertEquals(100.0, qs.get(1).percent(), 1e-9);
         assertTrue(qs.get(1).resetTime() != null);
-        assertEquals("月 Code 额度", qs.get(2).label());
-        assertEquals(100.0, qs.get(2).percent(), 1e-9);
-        assertTrue(qs.get(2).resetTime() != null);
+        assertTrue(qs.stream().noneMatch(r -> r.label().contains("5 小时")));
     }
 
     @Test

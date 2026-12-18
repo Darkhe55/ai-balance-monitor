@@ -120,30 +120,33 @@ public final class KimiCodingProvider implements BalanceProvider {
                     .message("未解析到会员额度窗口（请使用 Kimi Code 控制台创建的 API Key）").build();
         }
 
-        // 主进度条优先 5 小时窗口；若只有月额度，则回退月总额度或月 Code 额度
+        // 主进度条优先 5 小时窗口（与 MiniMax / OpenCode Go 一致）；仅在没有 5 小时数据时回退其他窗口。
+        // 主窗口是卡片顶部与悬浮球账户级主进度条的来源，不再重复写入可配置明细。
         UsageWindow primary = fiveHour != null ? fiveHour
                 : monthlyTotal != null ? monthlyTotal
                 : monthlyCode != null ? monthlyCode : weekly;
+        String primaryLabel;
+        if (fiveHour != null) {
+            primaryLabel = "5 小时窗口剩余";
+        } else if (monthlyTotal != null) {
+            primaryLabel = "月总额度剩余";
+        } else if (monthlyCode != null) {
+            primaryLabel = "月 Code 额度剩余";
+        } else {
+            primaryLabel = "周窗口剩余";
+        }
         double remaining = remainingPercent(primary.usedPercent);
 
         BalanceSnapshot.Builder builder = BalanceSnapshot.ok(ProviderId.KIMI_CODING, accountId, accountName)
-                .label("Kimi Code 会员额度").currency("%");
+                .label(primaryLabel).currency("%");
         builder.amount(remaining);
         builder.percent(remaining);
-        if (fiveHour != null) {
-            builder.message(String.format("5 小时窗口剩余 %.0f%%", remaining));
-        } else if (monthlyTotal != null) {
-            builder.message(String.format("月总额度剩余 %.0f%%", remaining));
-        } else if (monthlyCode != null) {
-            builder.message(String.format("月 Code 额度剩余 %.0f%%", remaining));
-        } else {
-            builder.message(String.format("周窗口剩余 %.0f%%", remaining));
-        }
 
-        addDetail(builder, "5 小时窗口", "5 小时窗口重置", fiveHour);
-        addDetail(builder, "周窗口", "周窗口重置", weekly);
-        addDetail(builder, "月总额度", "月总额度重置", monthlyTotal);
-        addDetail(builder, "月 Code 额度", "月 Code 额度重置", monthlyCode);
+        // 主窗口只保留重置时间（5 小时沿用 MiniMax 的「5 小时重置」文案），不再生成第二个 5 小时进度条。
+        addNonPrimaryDetail(builder, "5 小时窗口", "5 小时重置", fiveHour, primary);
+        addNonPrimaryDetail(builder, "周窗口", "周窗口重置", weekly, primary);
+        addNonPrimaryDetail(builder, "月总额度", "月总额度重置", monthlyTotal, primary);
+        addNonPrimaryDetail(builder, "月 Code 额度", "月 Code 额度重置", monthlyCode, primary);
         builder.detail("计量口径", "Kimi Code 会员订阅额度（API Key 与登录设备共享；加油包余额以控制台为准）");
         return builder.build();
     }
@@ -280,12 +283,15 @@ public final class KimiCodingProvider implements BalanceProvider {
         return null;
     }
 
-    private static void addDetail(BalanceSnapshot.Builder builder, String label, String resetLabel,
-                                  UsageWindow window) {
+    /** 非主窗口：写入可配置的额度明细及其重置时间；主窗口不重复写入额度明细，仅保留重置时间。 */
+    private static void addNonPrimaryDetail(BalanceSnapshot.Builder builder, String label, String resetLabel,
+                                            UsageWindow window, UsageWindow primary) {
         if (window == null) {
             return;
         }
-        builder.detail(label, window.text);
+        if (window != primary) {
+            builder.detail(label, window.text);
+        }
         if (window.resetTime != null) {
             builder.detail(resetLabel, window.resetTime);
         }
