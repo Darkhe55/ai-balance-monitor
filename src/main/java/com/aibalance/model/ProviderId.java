@@ -37,15 +37,14 @@ public enum ProviderId {
             "双计费 · 套餐额度 / 按量校验", "MiniMax 国际站账户", Region.OVERSEAS,
             BillingMode.AUTO, BillingMode.PAY_AS_YOU_GO, BillingMode.SUBSCRIPTION),
     /**
-     * @deprecated 入口已过时：Kimi Coding 订阅套餐的 Key 创建入口已从官网移除（官方现为
-     * Kimi API Platform，platform.kimi.com/console/api-keys 创建平台 Key）。
-     * Kimi 余额请用「Kimi 月之暗面（中国区）」/「Kimi（国际区）」入口查询（官方 GET /v1/users/me/balance）。
-     * 保留本枚举仅用于兼容旧配置文件反序列化，UI 选型弹窗中置灰不可新增。
+     * Kimi Code 是 Kimi 会员套餐中的开发者权益。API Key 在 Kimi Code 控制台创建，
+     * 与登录设备共享会员额度；通过 {@code GET /coding/v1/usages} 查询 5 小时、月总额度和月 Code 额度，
+     * 老会员另有周额度。这里只显示会员额度，不显示开放平台按量付费的现金余额。
+     * 保留原枚举名以兼容旧配置；海外账号可在设置里把 Base URL 改为 https://api.kimi.ai。
      */
-    @Deprecated
-    KIMI_CODING("Kimi Coding 套餐", "#6C5CE7", "https://api.kimi.com",
-            "该入口已过时：Kimi Coding 订阅 Key 创建入口已下线，余额请用「Kimi 月之暗面（中国区）」入口查询（官方 /v1/users/me/balance）。保留仅兼容旧配置。",
-            "订阅套餐 · Coding 额度", "Kimi Coding 套餐账户", Region.DOMESTIC,
+    KIMI_CODING("Kimi Code 会员套餐", "#6C5CE7", "https://api.kimi.com",
+            "填 Kimi Code 控制台创建的 API Key（www.kimi.com/code/console → API Key 管理）。只查会员套餐额度（5 小时、月总额度、月 Code 额度，老会员另有周额度），不是现金余额；与开放平台「Kimi 月之暗面」的 Key 不通用。国内默认地址 api.kimi.com，海外把 Base URL 改为 api.kimi.ai。",
+            "订阅套餐 · 会员额度", "Kimi Code 会员账户", Region.DOMESTIC,
             BillingMode.SUBSCRIPTION),
     /**
      * @deprecated 已移除：官方 {@code GET /api/v1/models/limits} 只返回模型限流配额（RPM/TPM），

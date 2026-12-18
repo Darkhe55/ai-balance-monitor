@@ -6,22 +6,33 @@ import com.aibalance.model.ProviderId;
 import com.aibalance.service.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Kimi Code（月之暗面）订阅套餐额度查询。
- * 接口：GET {base}/coding/v1/usages（Bearer 订阅 Key）
- *   - 国内默认：https://api.kimi.com ；海外：https://api.kimi.ai
- * 该接口未写入公开文档（社区多个项目实测确认：coding-usage-bar、
- * dsh-quota-panel、opencode-quota-usage、VS Code 插件、ai-usagebar）。
- * 响应结构：
- *   limits[]        → 5 小时（300 分钟）滚动速率窗口，limit/used/remaining（字符串或数字）
- *   顶层 usage      → 每周请求池，limit/used/remaining
- * 说明：订阅 Key 与按量付费 Key 不同；会员月度额度（Kimi 会员权益）为另一套登录态体系。
+ * Kimi Code（Kimi 会员权益）套餐额度查询。
  *
- * 说明：该入口已过时（Kimi Coding 订阅 Key 创建入口已下线），保留实现仅兼容旧配置。
+ * <p>接口：{@code GET {base}/coding/v1/usages}（Bearer 为 Kimi Code 控制台创建的 API Key）
+ * <ul>
+ *   <li>国内默认：https://api.kimi.com；海外：https://api.kimi.ai</li>
+ *   <li>会员 API Key 与登录设备共享同一套 Kimi Code 配额，和开放平台按量付费 Key 不通用。</li>
+ * </ul>
+ *
+ * <p>该额度接口未写入官方公开 API 文档，由社区多个项目实测确认（coding-usage-bar、
+ * dsh-quota-panel、opencode-quota-usage、hermes-quota-plugin 等），字段可能随官方更新而变化。
+ * 当前响应同时存在两代结构：
+ * <pre>
+ * 旧版：limits[] {duration, limit, used, remaining}
+ *       + 顶层 usage {limit, used, remaining}（周请求池）
+ * 新版：limits[] {window {duration, timeUnit}, detail {limit, used, remaining, resetTime}}
+ *       + usages {limit_5h, limit_month_total, limit_month_code}
+ *       （每项含 used_ratio、reset_time；老会员可能另有周额度）
+ * </pre>
+ * 本解析器兼容上述结构，并优先展示 5 小时窗口，同时展示月总额度、月 Code 额度和老会员周窗口。
+ *
+ * <p>本入口只查询会员套餐额度，不显示开放平台的现金/代金券余额；后者请使用
+ * 「Kimi 月之暗面（中国区）」或「Kimi（国际区）」入口（官方 /v1/users/me/balance）。
  */
-@SuppressWarnings("deprecation")
 public final class KimiCodingProvider implements BalanceProvider {
 
     /** 国内默认 API 根地址（Kimi Code） */
@@ -52,7 +63,7 @@ public final class KimiCodingProvider implements BalanceProvider {
             if (resp.status() == 401 || resp.status() == 403) {
                 return BalanceSnapshot.of(ProviderId.KIMI_CODING, config.getId(), config.getName(),
                         BalanceSnapshot.Status.UNAUTHORIZED)
-                        .message("需要 Kimi Code 订阅 Key（按量付费 Key 不可用）").build();
+                        .message("需要 Kimi Code 会员 API Key（在 Kimi Code 控制台创建，与开放平台 Key 不通用）").build();
             }
             if (resp.status() != 200) {
                 return BalanceSnapshot.of(ProviderId.KIMI_CODING, config.getId(), config.getName(),
@@ -82,82 +93,238 @@ public final class KimiCodingProvider implements BalanceProvider {
             return BalanceSnapshot.of(ProviderId.KIMI_CODING, accountId, accountName,
                     BalanceSnapshot.Status.ERROR).message("响应格式异常").build();
         }
-        // 5 小时窗口：limits[] 中 duration 接近 300 分钟或第一个可用窗口
-        Window5h fiveHour = parseFiveHour(root);
-        // 周窗口：顶层 usage
-        Window weekly = parseUsage(root.get("usage"));
 
-        if (fiveHour == null && weekly == null) {
+        JsonNode usages = root.get("usages");
+        // 5 小时窗口：新版 limits[].window.duration/detail 或旧版 limits[].duration，缺失时回退 usages.limit_5h
+        UsageWindow fiveLimit = findLimitWindow(root, 300.0, 180.5);
+        UsageWindow fiveRatio = usageWindow(usages == null ? null : usages.get("limit_5h"));
+        UsageWindow fiveHour = mergeReset(fiveLimit, fiveRatio);
+
+        // 周窗口：新版 limits 中的 7 天窗口 / usages 的周键，旧版为顶层 usage
+        UsageWindow weeklyLimit = findLimitWindow(root, 10080.0, 2880.0);
+        UsageWindow weeklyUsage = findWeeklyUsage(usages);
+        UsageWindow weekly = mergeReset(weeklyLimit, weeklyUsage);
+        if (weekly == null) {
+            weekly = usageWindow(root.get("usage"));
+        } else {
+            weekly = mergeReset(weekly, usageWindow(root.get("usage")));
+        }
+
+        // 月总额度 / 月 Code 额度：新版 usages 对象（used_ratio 为 0..1 的已用比例）
+        UsageWindow monthlyTotal = usageWindow(usages == null ? null : usages.get("limit_month_total"));
+        UsageWindow monthlyCode = usageWindow(usages == null ? null : usages.get("limit_month_code"));
+
+        if (fiveHour == null && weekly == null && monthlyTotal == null && monthlyCode == null) {
             return BalanceSnapshot.of(ProviderId.KIMI_CODING, accountId, accountName,
                     BalanceSnapshot.Status.ERROR)
-                    .message("未解析到套餐窗口（非 Kimi Code 订阅 Key？）").build();
+                    .message("未解析到会员额度窗口（请使用 Kimi Code 控制台创建的 API Key）").build();
         }
 
+        // 主进度条优先 5 小时窗口；若只有月额度，则回退月总额度或月 Code 额度
+        UsageWindow primary = fiveHour != null ? fiveHour
+                : monthlyTotal != null ? monthlyTotal
+                : monthlyCode != null ? monthlyCode : weekly;
+        double remaining = remainingPercent(primary.usedPercent);
+
         BalanceSnapshot.Builder builder = BalanceSnapshot.ok(ProviderId.KIMI_CODING, accountId, accountName)
-                .label("Coding 套餐额度").currency("%");
+                .label("Kimi Code 会员额度").currency("%");
+        builder.amount(remaining);
+        builder.percent(remaining);
         if (fiveHour != null) {
-            builder.amount(100.0 - fiveHour.usedPercent);
-            builder.percent(100.0 - fiveHour.usedPercent);
-            builder.message(String.format("5 小时窗口剩余 %.0f%%", 100.0 - fiveHour.usedPercent));
-            builder.detail("5 小时窗口", fiveHour.text);
+            builder.message(String.format("5 小时窗口剩余 %.0f%%", remaining));
+        } else if (monthlyTotal != null) {
+            builder.message(String.format("月总额度剩余 %.0f%%", remaining));
+        } else if (monthlyCode != null) {
+            builder.message(String.format("月 Code 额度剩余 %.0f%%", remaining));
+        } else {
+            builder.message(String.format("周窗口剩余 %.0f%%", remaining));
         }
-        if (weekly != null) {
-            builder.detail("周窗口", weekly.text);
-        }
-        builder.detail("计量口径", "Kimi Code 订阅额度（会员月度权益为另一套体系）");
+
+        addDetail(builder, "5 小时窗口", "5 小时窗口重置", fiveHour);
+        addDetail(builder, "周窗口", "周窗口重置", weekly);
+        addDetail(builder, "月总额度", "月总额度重置", monthlyTotal);
+        addDetail(builder, "月 Code 额度", "月 Code 额度重置", monthlyCode);
+        builder.detail("计量口径", "Kimi Code 会员订阅额度（API Key 与登录设备共享；加油包余额以控制台为准）");
         return builder.build();
     }
 
-    private static Window5h parseFiveHour(JsonNode root) {
+    /** 找到 duration 接近目标分钟数的 limits 窗口，并解析其中的 detail（同时兼容旧版扁平字段）。 */
+    private static UsageWindow findLimitWindow(JsonNode root, double targetMinutes, double toleranceMinutes) {
         JsonNode limits = root.get("limits");
         if (limits == null || !limits.isArray()) {
             return null;
         }
-        JsonNode best = null;
+        UsageWindow best = null;
         double bestDelta = Double.MAX_VALUE;
         for (JsonNode lim : limits) {
-            Double duration = JsonSupport.number(lim, "duration");
-            double delta = duration == null ? Double.MAX_VALUE : Math.abs(duration - 300.0);
-            if (delta < bestDelta) {
-                bestDelta = delta;
-                best = lim;
+            Double duration = durationMinutes(lim);
+            if (duration == null) {
+                continue;
             }
-        }
-        if (best == null) {
-            return null;
-        }
-        Double limit = JsonSupport.number(best, "limit");
-        Double used = JsonSupport.number(best, "used");
-        if (limit == null || limit <= 0 || used == null) {
-            // 兼容 remaining 拼写
-            Double remaining = JsonSupport.number(best, "remaining");
-            if (limit != null && limit > 0 && remaining != null) {
-                used = limit - remaining;
-            } else {
-                return null;
+            double delta = Math.abs(duration - targetMinutes);
+            if (delta > toleranceMinutes || delta >= bestDelta) {
+                continue;
             }
+            JsonNode detail = lim.get("detail");
+            JsonNode fields = detail != null && detail.isObject() ? detail : lim;
+            UsageWindow window = usageWindow(fields);
+            if (window == null) {
+                continue;
+            }
+            // 重置时间有时只出现在外层 limits[] 对象上，detail 没有时再回退读取
+            if (window.resetTime == null) {
+                String reset = resetTime(lim);
+                if (reset != null) {
+                    window = window.withReset(reset);
+                }
+            }
+            best = window;
+            bestDelta = delta;
         }
-        double usedPercent = used / limit * 100.0;
-        return new Window5h(usedPercent,
-                String.format("已用 %s / %s · %.0f%%", trim(used), trim(limit), usedPercent));
+        return best;
     }
 
-    private static Window parseUsage(JsonNode usage) {
-        if (usage == null || !usage.isObject()) {
+    /** 从 limits[] 的 window 对象（或旧版顶层）读取窗口时长并统一为分钟。 */
+    private static Double durationMinutes(JsonNode lim) {
+        JsonNode window = lim.get("window");
+        JsonNode source = window != null && window.isObject() ? window : lim;
+        Double duration = JsonSupport.number(source, "duration");
+        if (duration == null) {
+            duration = JsonSupport.number(lim, "durationInMins");
+        }
+        if (duration == null) {
+            duration = JsonSupport.number(lim, "duration");
+        }
+        if (duration == null) {
             return null;
         }
-        Double limit = JsonSupport.number(usage, "limit");
-        Double used = JsonSupport.number(usage, "used");
-        if (limit == null || limit <= 0 || used == null) {
-            Double remaining = JsonSupport.number(usage, "remaining");
-            if (limit != null && limit > 0 && remaining != null) {
-                used = limit - remaining;
-            } else {
-                return null;
+        String unit = JsonSupport.text(source, "timeUnit");
+        if (unit == null) {
+            unit = JsonSupport.text(lim, "timeUnit");
+        }
+        if (unit != null) {
+            String u = unit.toUpperCase(Locale.ROOT);
+            if (u.contains("HOUR")) {
+                duration *= 60.0;
+            } else if (u.contains("DAY")) {
+                duration *= 1440.0;
+            } else if (u.contains("SECOND")) {
+                duration /= 60.0;
             }
         }
-        double usedPercent = used / limit * 100.0;
-        return new Window(String.format("已用 %s / %s · %.0f%%", trim(used), trim(limit), usedPercent));
+        return duration;
+    }
+
+    /**
+     * 解析一个额度项：同时支持新版的 used_ratio（0..1 的已用比例）和旧版的 limit/used/remaining。
+     * 返回 null 表示该项没有可解析的额度信息。
+     */
+    private static UsageWindow usageWindow(JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        String reset = resetTime(node);
+        Double ratio = JsonSupport.number(node, "used_ratio");
+        if (ratio == null) {
+            ratio = JsonSupport.number(node, "usedRatio");
+        }
+        if (ratio != null) {
+            double usedPercent = clampPercent(ratio * 100.0);
+            return new UsageWindow(usedPercent, ratioText(usedPercent), reset);
+        }
+        Double limit = JsonSupport.number(node, "limit");
+        Double used = JsonSupport.number(node, "used");
+        Double remaining = JsonSupport.number(node, "remaining");
+        if (limit == null || limit <= 0.0) {
+            return null;
+        }
+        if (used == null && remaining != null) {
+            used = limit - remaining;
+        }
+        if (used == null) {
+            return null;
+        }
+        double usedPercent = clampPercent(used / limit * 100.0);
+        return new UsageWindow(usedPercent, limitText(used, limit, usedPercent), reset);
+    }
+
+    /** 新版 usages 可能包含周额度键（老会员）；也兼容 limit_week/limit_7d 等命名。 */
+    private static UsageWindow findWeeklyUsage(JsonNode usages) {
+        if (usages == null || !usages.isObject()) {
+            return null;
+        }
+        UsageWindow known = usageWindow(usages.get("limit_weekly"));
+        if (known == null) {
+            known = usageWindow(usages.get("limit_week"));
+        }
+        if (known == null) {
+            known = usageWindow(usages.get("limit_week_total"));
+        }
+        if (known == null) {
+            known = usageWindow(usages.get("limit_7d"));
+        }
+        if (known != null) {
+            return known;
+        }
+        var fields = usages.fields();
+        while (fields.hasNext()) {
+            var entry = fields.next();
+            String key = entry.getKey().toLowerCase(Locale.ROOT);
+            if (key.contains("week") || key.contains("7d")) {
+                UsageWindow window = usageWindow(entry.getValue());
+                if (window != null) {
+                    return window;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void addDetail(BalanceSnapshot.Builder builder, String label, String resetLabel,
+                                  UsageWindow window) {
+        if (window == null) {
+            return;
+        }
+        builder.detail(label, window.text);
+        if (window.resetTime != null) {
+            builder.detail(resetLabel, window.resetTime);
+        }
+    }
+
+    /** 优先使用含绝对用量的窗口；另一份来源只用于补齐缺失的重置时间。 */
+    private static UsageWindow mergeReset(UsageWindow base, UsageWindow fallback) {
+        if (base == null) {
+            return fallback;
+        }
+        if (base.resetTime == null && fallback != null && fallback.resetTime != null) {
+            return base.withReset(fallback.resetTime);
+        }
+        return base;
+    }
+
+    private static String resetTime(JsonNode node) {
+        String reset = JsonSupport.text(node, "reset_time");
+        if (reset == null || reset.isBlank()) {
+            reset = JsonSupport.text(node, "resetTime");
+        }
+        return reset == null || reset.isBlank() ? null : reset.strip();
+    }
+
+    private static double clampPercent(double value) {
+        return Math.max(0.0, Math.min(100.0, value));
+    }
+
+    private static double remainingPercent(double usedPercent) {
+        return Math.max(0.0, Math.min(100.0, 100.0 - usedPercent));
+    }
+
+    private static String limitText(double used, double limit, double usedPercent) {
+        return String.format("已用 %s / %s · 已用 %.0f%% · 剩余 %.0f%%",
+                trim(used), trim(limit), usedPercent, remainingPercent(usedPercent));
+    }
+
+    private static String ratioText(double usedPercent) {
+        return String.format("已用 %.1f%% · 剩余 %.1f%%", usedPercent, remainingPercent(usedPercent));
     }
 
     private static String trim(double v) {
@@ -172,24 +339,29 @@ public final class KimiCodingProvider implements BalanceProvider {
         while (s.endsWith("/")) {
             s = s.substring(0, s.length() - 1);
         }
+        // 容错：允许用户填到 /coding 一级（设置里的标准默认值仍是 https://api.kimi.com）
+        if (s.endsWith("/coding")) {
+            s = s.substring(0, s.length() - "/coding".length());
+        }
+        while (s.endsWith("/")) {
+            s = s.substring(0, s.length() - 1);
+        }
         return s.isEmpty() ? DEFAULT_BASE_CN : s;
     }
 
-    static final class Window5h {
+    static final class UsageWindow {
         final double usedPercent;
         final String text;
+        final String resetTime;
 
-        Window5h(double usedPercent, String text) {
+        UsageWindow(double usedPercent, String text, String resetTime) {
             this.usedPercent = usedPercent;
             this.text = text;
+            this.resetTime = resetTime;
         }
-    }
 
-    static final class Window {
-        final String text;
-
-        Window(String text) {
-            this.text = text;
+        UsageWindow withReset(String reset) {
+            return new UsageWindow(usedPercent, text, reset);
         }
     }
 }

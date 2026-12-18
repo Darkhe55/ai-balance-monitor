@@ -11,13 +11,13 @@
 ## 功能特性
 
 - **一键接入主流 AI 服务（共 29 个入口）**：
-  - **国内**：DeepSeek、Kimi 月之暗面（中国区）、硅基流动 SiliconFlow（官方余额接口已下线）、智谱 GLM、MiniMax 海螺（中国站）、Kimi Coding 套餐（已过时，Key 创建入口已下线）、阿里云百炼·Token Plan 额度、阿里云百炼·账户余额与账单（中国站）、火山方舟、腾讯混元、百度千帆、阶跃星辰 StepFun、小米 MiMo、云知声 Unisound、魔塔社区 ModelScope（魔粒余额）、Qoder（国内站）
+  - **国内**：DeepSeek、Kimi 月之暗面（中国区）、硅基流动 SiliconFlow（官方余额接口已下线）、智谱 GLM、MiniMax 海螺（中国站）、Kimi Code 会员套餐（Kimi Code 控制台 API Key）、阿里云百炼·Token Plan 额度、阿里云百炼·账户余额与账单（中国站）、火山方舟、腾讯混元、百度千帆、阶跃星辰 StepFun、小米 MiMo、云知声 Unisound、魔塔社区 ModelScope（魔粒余额）、Qoder（国内站）
   - **海外**：Kimi（国际区）、MiniMax 海螺（国际站）、OpenAI（API Key / Admin Key）、Anthropic Claude、Google Gemini（API Key / Cloud 账单）、xAI Grok、Mistral、阿里云百炼·账户余额与账单（国际站）、Qoder（国际站）
   - **第三方**：OneAPI / NewAPI 网关、OpenRouter、CommandCode、OpenCode 套餐（Go/Go Plus/Go Teams）、ToAPIs、ZenMux、Novita AI、fal.ai
 - **服务选型弹窗（图标网格）**：添加/编辑账户时点击「服务」打开弹窗，各厂商以**官方 logo 图标卡片**网格展示，按 **国内厂商 / 海外厂商 / 第三方** 分区布局，第三方（托管平台 / 网关）置于最下方；logo 资源离线打包，深色/浅色主题均正常显示，无 logo 的服务自动回退品牌色徽标
 - **实时刷新**：自动刷新（15 秒 / 30 秒 / 60 秒 / 5 分钟可调）或手动刷新；所有账户**并行查询、互不阻塞**
 - **每账户独立状态**：在线 / Key 无效 / 请求超时 / 查询失败 / 未配置，单点失败不影响其他卡片
-- **Token 计划（套餐）额度**：智谱 GLM Coding Plan、MiniMax Token Plan 的 5 小时/周窗口额度（Kimi Coding 套餐入口已过时）；阿里云百炼 Token Plan 的 Credits 剩余额度；OpenRouter Key 配额（limit/usage）与账户 Credits；OpenAI Admin Key 的组织级费用与用量；Claude 响应头速率配额
+- **Token 计划（套餐）额度**：智谱 GLM Coding Plan、MiniMax Token Plan 的 5 小时/周窗口额度；Kimi Code 会员套餐的 5 小时、月总额度、月 Code 额度（老会员另有周窗口）；阿里云百炼 Token Plan 的 Credits 剩余额度；OpenRouter Key 配额（limit/usage）与账户 Credits；OpenAI Admin Key 的组织级费用与用量；Claude 响应头速率配额
 - **计费形式明确标注**：添加账户时表单自动显示该服务的计费形式标签（按量付费余额 / 按量付费配额 / 订阅套餐额度 / 云账户余额+账单 / 网关额度等），名称输入框示例随所选服务切换，避免误写成其他厂商名称
 - **Base URL 全服务可配**：所有服务均显示 Base URL 输入框并**预填官方默认地址**（如 DeepSeek `https://api.deepseek.com`、阿里云百炼中国站 `https://business.aliyuncs.com`），可手动修改为自定义 / 代理地址（网关类无官方通用域名，需自行填写，已明确标注必填）
 - **明暗双主题**：右上角一键切换深色/浅色，选择持久化到本地配置，重启后保持；**Windows 系统标题栏同步跟随主题**（经 DWM `DWMWA_USE_IMMERSIVE_DARK_MODE` 属性设置，否则深色界面会配一条系统默认标题栏）
@@ -45,7 +45,7 @@
 | 硅基流动 SiliconFlow | `GET /v1/user/info`——官方已于 **2026-08-14 停止服务**（410 Gone，无替代 API） | 存量账户提示「官方余额接口已下线」，不再展示余额 |
 | 智谱 GLM | **双计费**：Coding Plan 订阅（`GET /api/monitor/usage/quota/limit`，订阅 Key）；按量付费（`GET /api/paas/v4/balance`，普通 Key） | 套餐：5 小时/周窗口已用与剩余百分比、套餐档位、重置时间；按量：可用余额/总额/已用（按模型明细） |
 | MiniMax 海螺（中国站 / 国际站） | **双计费**：Token Plan 订阅（`GET /v1/token_plan/remains`，订阅 Key）；按量付费（`GET /v1/models` 校验，普通 Key，钱包余额无公开 API）。**套餐接口 HTTP 恒 200，业务错误在 `base_resp.status_code`（1004=鉴权失败）** | 套餐：5 小时/周窗口额度百分比与重置时间；按量：Key 有效性 + 速率配额（如实标注无余额接口） |
-| Kimi Coding 套餐（已过时） | `GET /coding/v1/usages`（Kimi Code 订阅 Key） | 入口已过时：Kimi Coding 订阅 Key 创建入口已下线，余额请用「Kimi 月之暗面（中国区）/（国际区）」入口查询；保留仅兼容旧配置 |
+| Kimi Code 会员套餐 | API Key 直调 `GET /coding/v1/usages`（Kimi Code 控制台创建的 Key；国内默认 `api.kimi.com`，海外将 Base URL 改为 `api.kimi.ai`） | 5 小时窗口剩余百分比、月总额度、月 Code 额度、老会员周窗口的已用/剩余与重置时间；只显示会员额度，不是开放平台现金余额（该额度接口未写入官方公开 API 文档，字段可能变化） |
 | 阿里云百炼·Token Plan 额度 | 官方 OpenAPI `ListSubscriptionSharedPackages` + `GetSubscriptionSeatDetails`（域名 `modelstudio.cn-beijing.aliyuncs.com`，**ACS3-HMAC-SHA256 签名**，填阿里云 AccessKey ID/Secret；RAM 需 `AliyunModelStudioReadOnlyAccess`） | 各订阅席位/共享包 **Credits 周期总额与剩余额度进度条**、周期起止时间、席位类型与状态；主金额 = 全部 Credits 剩余之和 |
 | 阿里云百炼·账户余额与账单（中国站） | 阿里云官方 SDK（BssOpenApi 2017-12-14）：`QueryAccountBalance` + `QueryAccountBill`；中国站 endpoint `business.aliyuncs.com`，填中国站 AccessKey ID/Secret；RAM 需 `AliyunFinanceConsoleReadOnlyAccess` | 账户余额、可用现金、信控额度 + 当月账单费用明细（账单接口失败不阻断余额展示） |
 | 火山方舟 | 费用中心 `QueryBalanceAcct`（`billing.volcengineapi.com`，AK/SK 签名） | 可用余额、现金余额、欠费、冻结、信控额度 |
@@ -87,13 +87,13 @@
 
 > 另有 3 个已移除 / 已合并的旧入口（`BAILIAN`「阿里百炼·模型配额」、`BAILIAN_BILLING`、`QWEN_ACCOUNT`）仅为兼容早期配置文件而保留枚举值，界面不再展示；其中 `BAILIAN` 已移除的原因是：官方 `GET /api/v1/models/limits` 只返回模型限流配额（RPM/TPM），而模型 API Key 无法查询余额，账户余额必须用阿里云 AccessKey 走 BSS OpenAPI（即「账户余额与账单」入口），免费额度与用量统计则只有百炼 CLI / 控制台可见。旧配置启动时会自动迁移到「阿里云百炼·账户余额与账单」，迁移后需补填 AccessKey Secret。
 >
-> **Kimi Coding 套餐**入口已过时（官方订阅 Key 创建入口已下线，余额已由 Kimi 月之暗面入口的 `GET /v1/users/me/balance` 覆盖），但为兼容旧配置文件的反序列化而保留枚举值；在选型弹窗中置灰不可新增，并给出明确提示。
+> **Kimi Code 会员套餐**：Kimi Code 控制台可创建 API Key，API Key 与登录设备共享会员额度；本入口走 `GET /coding/v1/usages`，显示 5 小时、月总额度、月 Code 额度和老会员周窗口。它不提供开放平台现金余额；按量付费余额仍使用「Kimi 月之暗面（中国区）/（国际区）」的 `GET /v1/users/me/balance`。两者 Key 与 Base URL 不通用。
 
 > **计费形态选择**：同一厂商同时存在「按量付费」与「订阅套餐」两种计费且 Key 相互独立时（GLM、MiniMax、小米、云知声），添加/编辑账户表单提供「计费形式」下拉（按量付费 / 订阅套餐 / 自动识别），默认**自动识别**（先查套餐接口，接口明确拒绝或无法解析时自动降级为按量校验）；其余单一计费厂商固定标注其计费形式。卡片右上角显示当前账户的计费形态标签。
 > **MiniMax 常见问题**：若之前卡片报「非 Token Plan 订阅 Key」，多为**按量付费 Key** 被当作订阅 Key 使用——旧版只按 HTTP 状态码判断（该接口恒 200），已修复为识别 `base_resp.status_code`，自动识别模式下按量 Key 会正确显示「按量 Key 有效（钱包余额无公开 API，请到控制台查看）」。
 
 > 说明：OpenAI / Claude / Gemini 官方未向普通 API Key 开放「余额」接口，工具以官方**配额/用量**数据尽力呈现，并在卡片中明确标注口径。**「套餐查询」的实现方式**（参考 CodexBar、coding-usage-bar、pi-usage、dsh-quota-panel、opencode-quota-usage、VS Code 插件与官方文档）分三类：
-> 1. **官方 API Key 直调**（工具已全部接入）：GLM Coding Plan（`open.bigmodel.cn` / 国际 `api.z.ai`）、MiniMax Token Plan（`api.minimaxi.com` / 国际 `api.minimax.io`）、Kimi Coding（`api.kimi.com` / 海外 `api.kimi.ai`，入口已过时）、阿里百炼模型配额（需业务空间 Base URL）；
+> 1. **官方 API Key 直调**（工具已全部接入）：GLM Coding Plan（`open.bigmodel.cn` / 国际 `api.z.ai`）、MiniMax Token Plan（`api.minimaxi.com` / 国际 `api.minimax.io`）、Kimi Code 会员套餐（`api.kimi.com` / 海外 `api.kimi.ai`，额度接口字段可能随官方更新）、阿里百炼模型配额（需业务空间 Base URL）；
 > 2. **浏览器 Cookie / OAuth 登录态**（桌面工具不接入）：ChatGPT Codex、Claude Pro/Max、GitHub Copilot（copilot-spend 用 gh OAuth token 调 `api.githubcopilot.com`）；通义百炼 Coding Plan 的 `bl usage free/coding-plan` 命令（底层走登录态，无公开 API Key 直调接口，未接入）；
 > 3. **阿里云 OpenAPI 签名**（工具已接入）：百炼 Token Plan 的 Credits 剩余额度走 `modelstudio.cn-beijing.aliyuncs.com` OpenAPI（ACS3-HMAC-SHA256，AccessKey 签名，官方文档提供可验证签名示例）；
 > 3. **本地文件解析**：Codex 的 `~/.codex` JSONL 会话 `payload.rate_limits`、Claude Code 状态行 JSON（coding-usage-bar 的做法）。
@@ -235,7 +235,7 @@ ai-balance-monitor/
 余额查询仅调用官方轻量查询接口（如 `/user/balance`、`/v1/models`），不调用对话模型，不产生计费消耗。
 
 **Q：Token 计划（套餐）剩余额度怎么看？**
-智谱 GLM 显示 Coding Plan 5 小时/周窗口剩余百分比、套餐档位与重置时间；MiniMax 显示 Token Plan 5 小时/周窗口剩余百分比与重置时间；Kimi Coding 套餐（入口已过时）显示 5 小时速率窗口与周请求池已用/剩余；阿里云百炼 Token Plan 显示各席位/共享包 Credits 剩余进度条；OpenRouter 账户显示 Key 额度上限/已用与 Credits 可用余额；OpenAI Admin Key 入口显示近 30 天组织级费用与用量；Claude 显示响应头配额。ChatGPT Codex、Claude 订阅、GitHub Copilot、通义百炼 Coding Plan 等依赖登录态 Cookie/OAuth 的套餐未接入，避免展示不实数据。
+智谱 GLM 显示 Coding Plan 5 小时/周窗口剩余百分比、套餐档位与重置时间；MiniMax 显示 Token Plan 5 小时/周窗口剩余百分比与重置时间；Kimi Code 会员套餐显示 5 小时、月总额度、月 Code 额度和老会员周窗口的已用/剩余与重置时间；阿里云百炼 Token Plan 显示各席位/共享包 Credits 剩余进度条；OpenRouter 账户显示 Key 额度上限/已用与 Credits 可用余额；OpenAI Admin Key 入口显示近 30 天组织级费用与用量；Claude 显示响应头配额。ChatGPT Codex、Claude 订阅、GitHub Copilot、通义百炼 Coding Plan 等依赖登录态 Cookie/OAuth 的套餐未接入，避免展示不实数据。
 
 ## 免责声明
 

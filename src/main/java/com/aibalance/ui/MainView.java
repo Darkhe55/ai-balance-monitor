@@ -213,7 +213,7 @@ public final class MainView extends BorderPane {
     }
 
     /**
-     * 从明细行提取多额度窗口（不同时间段套餐）：每个"窗口/模型"明细行对应一个配额行，
+     * 从明细行提取多额度窗口（不同时间段套餐）：每个"窗口/模型/月额度"明细行对应一个配额行，
      * 同名"…重置"行作为下一次刷新时间（重置行可能出现在窗口行之后）。
      * 遵守账户「展示条目」配置（displayEntries 过滤 + 排序）与展示形式（用户显式设为
      * 文字形式的窗口/模型行不再进入悬浮球，保证与主卡片勾选一致）。
@@ -261,8 +261,13 @@ public final class MainView extends BorderPane {
                 embeddedReset = embedded.group(1).strip();
                 displayLabel = lbl.substring(0, embedded.start()).strip();
             }
-            if (displayLabel.contains("窗口")) {
-                String name = displayLabel.substring(0, displayLabel.length() - 2);
+            boolean windowQuota = displayLabel.contains("窗口");
+            boolean monthlyQuota = displayLabel.equals("月总额度")
+                    || displayLabel.equals("月 Code 额度");
+            if (windowQuota || monthlyQuota) {
+                String name = windowQuota
+                        ? displayLabel.substring(0, displayLabel.length() - 2)
+                        : displayLabel;
                 String reset = resets.get(name);
                 if (reset == null) {
                     reset = resets.get(name + "窗口");
