@@ -721,13 +721,14 @@ public final class FloatingBallView {
         bar.setState(pct, effective, r.blocked(), r.bottleneck());
         Label pctLabel = new Label(String.format("%.0f%%", pct));
         pctLabel.getStyleClass().add("ball-row-pct");
+        boolean bottleneckWarning = QuotaBarView.showBottleneckMark(effective, r.bottleneck());
         if (r.blocked() || pct <= 0) {
             pctLabel.setOpacity(0.55);
-        } else if (r.bottleneck()) {
+        } else if (bottleneckWarning) {
             pctLabel.setStyle("-fx-text-fill: " + QuotaBarView.amberCss(lightTheme) + ";");
         }
         HBox row = new HBox(6, bar);
-        Canvas mark = QuotaStateMark.state(lightTheme, r.blocked(), r.bottleneck(), 13);
+        Canvas mark = QuotaStateMark.state(lightTheme, r.blocked(), bottleneckWarning, 13);
         if (mark != null) {
             row.getChildren().add(mark);
         }
@@ -759,6 +760,7 @@ public final class FloatingBallView {
         pctLabel.getStyleClass().add("ball-row-pct");
         pctLabel.setMinWidth(34);
         pctLabel.setMaxWidth(34);
+        boolean bottleneckWarning = QuotaBarView.showBottleneckMark(effective, q.bottleneck());
         if (q.blocked() || pct <= 0) {
             lbl.setOpacity(0.55);
             pctLabel.setOpacity(0.55);
@@ -766,7 +768,7 @@ public final class FloatingBallView {
                 pctLabel.setOpacity(1.0);
                 pctLabel.setStyle("-fx-text-fill: " + QuotaBarView.redCss(lightTheme) + ";");
             }
-        } else if (q.bottleneck() || effective < raw - 0.05) {
+        } else if (bottleneckWarning || effective < raw - 0.05) {
             String css = QuotaBarView.amberCss(lightTheme);
             lbl.setStyle("-fx-text-fill: " + css + ";");
             pctLabel.setStyle("-fx-text-fill: " + css + ";");
@@ -778,7 +780,7 @@ public final class FloatingBallView {
         reset.setMaxWidth(126);
 
         HBox row = new HBox(6, lbl);
-        Canvas mark = QuotaStateMark.state(lightTheme, q.blocked(), q.bottleneck(), 13);
+        Canvas mark = QuotaStateMark.state(lightTheme, q.blocked(), bottleneckWarning, 13);
         if (mark != null) {
             row.getChildren().add(mark);
         }

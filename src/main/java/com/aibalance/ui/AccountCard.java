@@ -145,7 +145,7 @@ public final class AccountCard extends VBox {
         VBox amountBox = new VBox(1, amountRow, amountCaption);
 
         // 剩余额度进度条：由 QuotaBarView 用实心/灰斜纹/菱形表达有效额度。
-        quotaTrack = new QuotaBarView(6, lightTheme);
+        quotaTrack = new QuotaBarView(6, lightTheme, false);
         quotaTrack.getStyleClass().add("quota-track");
         quotaTrack.setVisible(false);
         quotaTrack.setManaged(false);
@@ -276,9 +276,12 @@ public final class AccountCard extends VBox {
                     Region spacer = new Region();
                     HBox.setHgrow(spacer, Priority.ALWAYS);
                     HBox row = new HBox(8);
+                    boolean bottleneckWarning = quotaState != null
+                            && QuotaBarView.showBottleneckMark(quotaState.effectivePercent(),
+                                    quotaState.bottleneck());
                     Canvas mark = quotaState == null ? null
                             : QuotaStateMark.state(lightTheme, quotaState.blocked(),
-                                    quotaState.bottleneck(), 13);
+                                    bottleneckWarning, 13);
                     if (mark != null) {
                         row.getChildren().add(mark);
                     }
@@ -383,7 +386,7 @@ public final class AccountCard extends VBox {
         label.setMaxWidth(150);
         label.setWrapText(true);
 
-        QuotaBarView track = new QuotaBarView(5, lightTheme);
+        QuotaBarView track = new QuotaBarView(5, lightTheme, false);
         track.getStyleClass().add("quota-track");
         track.setMinWidth(90);
         track.setPrefWidth(90);
@@ -407,9 +410,12 @@ public final class AccountCard extends VBox {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox row = new HBox(8);
+        boolean bottleneckWarning = quotaState != null
+                && QuotaBarView.showBottleneckMark(quotaState.effectivePercent(),
+                        quotaState.bottleneck());
         Canvas mark = quotaState == null ? null
                 : QuotaStateMark.state(lightTheme, quotaState.blocked(),
-                        quotaState.bottleneck(), 13);
+                        bottleneckWarning, 13);
         if (mark != null) {
             row.getChildren().add(mark);
         }
@@ -432,7 +438,8 @@ public final class AccountCard extends VBox {
                 label.setOpacity(0.55);
                 value.setOpacity(0.55);
             }
-        } else if (state.bottleneck() || state.constrained()) {
+        } else if (QuotaBarView.showBottleneckMark(state.effectivePercent(), state.bottleneck())
+                || state.constrained()) {
             String css = QuotaBarView.amberCss(lightTheme);
             label.setStyle("-fx-text-fill: " + css + ";");
             value.setStyle("-fx-text-fill: " + css + ";");
@@ -564,7 +571,7 @@ public final class AccountCard extends VBox {
         quotaTrack.setManaged(true);
         amountValue.setOpacity(blocked ? 0.45 : 1.0);
         amountCurrency.setOpacity(blocked ? 0.45 : 1.0);
-        setQuotaStateSlot(blocked, bottleneck);
+        setQuotaStateSlot(blocked, QuotaBarView.showBottleneckMark(effective, bottleneck));
         // 主进度条悬停文本带上快照的主标签与说明（如"5 小时窗口剩余"），
         // 避免只写"额度/剩余"让用户误以为代表总额度
         String tipLabel = I18n.t(snap.primaryLabel());

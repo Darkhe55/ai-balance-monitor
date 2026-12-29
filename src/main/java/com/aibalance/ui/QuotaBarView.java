@@ -13,13 +13,20 @@ import javafx.scene.paint.Color;
 final class QuotaBarView extends Region {
     private final Canvas canvas = new Canvas();
     private final boolean light;
+    private final boolean gradient;
     private double rawPercent;
     private double effectivePercent;
     private boolean blocked;
     private boolean bottleneck;
 
     QuotaBarView(double height, boolean light) {
+        this(height, light, true);
+    }
+
+    /** AccountCard 保留原主题强调色；悬浮球沿用原来的剩余比例渐变配色。 */
+    QuotaBarView(double height, boolean light, boolean gradient) {
         this.light = light;
+        this.gradient = gradient;
         setMinHeight(height);
         setPrefHeight(height);
         setMaxHeight(height);
@@ -89,11 +96,15 @@ final class QuotaBarView extends Region {
         }
         if (effPct > 0.001) {
             double sw = Math.min(w, Math.max(effW, Math.min(h, w)));
-            Color fill = bottleneck || effPct < rawPct - 0.05 || rawPct <= 20
-                    ? amber : color(FloatingBallView.progressColor(effPct));
+            boolean warningBottleneck = showBottleneckMark(effPct, bottleneck);
+            boolean constrained = effPct < rawPct - 0.05;
+            Color fill = warningBottleneck || constrained
+                    ? amber
+                    : gradient ? color(FloatingBallView.progressColor(effPct))
+                    : accent(light);
             g.setFill(fill);
             g.fillRoundRect(0, 0, sw, h, radius, radius);
-            if (bottleneck && rawPct >= effPct - 0.05) {
+            if (warningBottleneck && rawPct >= effPct - 0.05) {
                 drawDiamond(g, rawW, h / 2.0, Math.max(3.0, h * 0.42), amber);
             }
         }
@@ -136,6 +147,15 @@ final class QuotaBarView extends Region {
 
     private static Color color(String web) {
         return Color.web(web);
+    }
+
+    /** 只有剩余不高的实际瓶颈才提示；健康的窗口（例如 96%）保持原配色且不显示菱形。 */
+    static boolean showBottleneckMark(double effectivePercent, boolean bottleneck) {
+        return bottleneck && effectivePercent <= 50.0;
+    }
+
+    private static Color accent(boolean light) {
+        return Color.web(light ? "#2f67f6" : "#b04a76");
     }
 
     static String cssStateColor(boolean light, boolean blocked, boolean bottleneck, boolean zero) {
