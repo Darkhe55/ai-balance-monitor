@@ -3,6 +3,7 @@ package com.aibalance.provider;
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaWindowInfo;
 import com.aibalance.service.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -147,8 +148,25 @@ public final class KimiCodingProvider implements BalanceProvider {
         addNonPrimaryDetail(builder, "周窗口", "周窗口重置", weekly, primary);
         addNonPrimaryDetail(builder, "月总额度", "月总额度重置", monthlyTotal, primary);
         addNonPrimaryDetail(builder, "月 Code 额度", "月 Code 额度重置", monthlyCode, primary);
+        // Kimi 当前官方口径只公开 5 小时滚动频率与共享月总额度，没有公开跨周期换算比例；
+        // 只提供原始剩余量和周期层级，用于硬阻断与灰斜纹，不做百分比取最小值的伪换算。
+        addQuotaWindow(builder, fiveHour, primary, "detail|5 小时窗口", "5 小时窗口", 300.0);
+        addQuotaWindow(builder, weekly, primary, "detail|周窗口", "周窗口", 10080.0);
+        addQuotaWindow(builder, monthlyTotal, primary, "detail|月总额度", "月总额度", 43200.0);
+        addQuotaWindow(builder, monthlyCode, primary, "detail|月 Code 额度", "月 Code 额度", 43200.0);
         builder.detail("计量口径", "Kimi Code 会员订阅额度（API Key 与登录设备共享；加油包余额以控制台为准）");
         return builder.build();
+    }
+
+    private static void addQuotaWindow(BalanceSnapshot.Builder builder, UsageWindow window,
+                                       UsageWindow primary, String detailKey, String label,
+                                       double periodMinutes) {
+        if (window == null) {
+            return;
+        }
+        boolean isPrimary = window == primary;
+        builder.quotaWindow(new QuotaWindowInfo(isPrimary ? "primary" : detailKey, label,
+                periodMinutes, remainingPercent(window.usedPercent), null, window.resetTime, isPrimary));
     }
 
     /** 找到 duration 接近目标分钟数的 limits 窗口，并解析其中的 detail（同时兼容旧版扁平字段）。 */

@@ -4,6 +4,7 @@ import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.BillingMode;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaWindowInfo;
 import com.aibalance.service.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -310,6 +311,11 @@ public final class GlmProvider implements BalanceProvider {
         builder.amount(remaining);
         builder.percent(remaining);
         builder.message(String.format("%s剩余 %.0f%%", primary.kind, remaining));
+        if (!"MCP".equals(primary.kind) && primary.durationMinutes != null) {
+            builder.quotaWindow(new QuotaWindowInfo("primary", primary.kind,
+                    primary.durationMinutes, remaining, capWeight(primary),
+                    resetText(primary.nextReset), true));
+        }
         // 主窗口的重置时间必须先写入明细，才能默认紧贴在主进度条正下方；
         // 主窗口的额度内容不再重复生成明细条（与其他套餐卡片一致）。
         addPrimaryReset(builder, primary);
@@ -318,7 +324,14 @@ public final class GlmProvider implements BalanceProvider {
         }
         for (QuotaWindow w : windows) {
             if (w != primary) {
-                builder.detail(windowLabel(w), windowText(w));
+                String detailLabel = windowLabel(w);
+                builder.detail(detailLabel, windowText(w));
+                if (!"MCP".equals(w.kind) && w.durationMinutes != null) {
+                    double rawRemaining = Math.max(0.0, Math.min(100.0, 100.0 - w.percentage));
+                    builder.quotaWindow(new QuotaWindowInfo("detail|" + detailLabel, w.kind,
+                            w.durationMinutes, rawRemaining, capWeight(w),
+                            resetText(w.nextReset), false));
+                }
             }
         }
         builder.detail("计量口径", "积分(credits) 或 tokens，以接口返回为准");
@@ -383,11 +396,30 @@ public final class GlmProvider implements BalanceProvider {
     }
 
     private static void addPrimaryReset(BalanceSnapshot.Builder builder, QuotaWindow primary) {
-        if (primary.nextReset == null) {
+        String reset = resetText(primary.nextReset);
+        if (reset == null) {
             return;
         }
         String label = "5 小时窗口".equals(primary.kind) ? "5 小时重置" : primary.kind + "重置";
-        builder.detail(label, RESET_FMT.format(Instant.ofEpochMilli(primary.nextReset)));
+        builder.detail(label, reset);
+    }
+
+    private static String resetText(Long nextReset) {
+        return nextReset == null ? null : RESET_FMT.format(Instant.ofEpochMilli(nextReset));
+    }
+
+    /** GLM 公开套餐的 5 小时:周积分上限比为 1:5；其他周期没有公开权重，返回 null。 */
+    private static Double capWeight(QuotaWindow w) {
+        if ("MCP".equals(w.kind) || w.durationMinutes == null) {
+            return null;
+        }
+        if (Math.abs(w.durationMinutes - 300.0) <= 30.0) {
+            return 1.0;
+        }
+        if (Math.abs(w.durationMinutes - 10080.0) <= 1440.0) {
+            return 5.0;
+        }
+        return null;
     }
 
     private static Double parseDurationMinutes(JsonNode lim) {

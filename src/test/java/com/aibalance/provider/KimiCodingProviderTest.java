@@ -80,6 +80,8 @@ class KimiCodingProviderTest {
         assertNull(detail(snap, "5 小时窗口"));
         assertEquals("5 小时重置", snap.details().get(0).label());
         assertEquals("2026-09-23T04:08:05.435444Z", detail(snap, "5 小时重置"));
+        assertEquals(3, snap.quotaWindows().size());
+        assertTrue(snap.quotaWindows().stream().allMatch(w -> w.capWeight() == null));
 
         assertTrue(detail(snap, "月总额度").contains("已用 15.6%"));
         assertTrue(detail(snap, "月总额度").contains("剩余 84.4%"));

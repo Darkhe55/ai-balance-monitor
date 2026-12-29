@@ -4,6 +4,7 @@ import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderCapability;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaWindowInfo;
 import com.aibalance.service.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -115,6 +116,20 @@ public final class OpenCodeGoProvider implements BalanceProvider {
         if (monthly != null && monthly != primary) {
             addWindowDetail(builder, monthly, "每月窗口");
         }
+        // 官方换算：5 小时 = 月额度 20%，周 = 月额度 50%，即上限权重 2 : 5 : 10。
+        builder.quotaWindow(new QuotaWindowInfo("primary", primary.displayName,
+                primary.periodMinutes, primary.remainingPercent(), primary.capWeight,
+                primary.resetsAt, true));
+        if (weekly != null && weekly != primary) {
+            builder.quotaWindow(new QuotaWindowInfo("detail|每周窗口", "每周窗口",
+                    weekly.periodMinutes, weekly.remainingPercent(), weekly.capWeight,
+                    weekly.resetsAt, false));
+        }
+        if (monthly != null && monthly != primary) {
+            builder.quotaWindow(new QuotaWindowInfo("detail|每月窗口", "每月窗口",
+                    monthly.periodMinutes, monthly.remainingPercent(), monthly.capWeight,
+                    monthly.resetsAt, false));
+        }
 
         return builder.build();
     }
@@ -129,6 +144,9 @@ public final class OpenCodeGoProvider implements BalanceProvider {
         if (usedPercent == null) {
             return null;
         }
+        if ("rate-limited".equalsIgnoreCase(JsonSupport.text(w, "status"))) {
+            usedPercent = 100.0;
+        }
         String resetsAt = JsonSupport.text(w, "resetsAt");
         String displayName = switch (name) {
             case "rolling" -> "5 小时滚动窗口";
@@ -142,8 +160,20 @@ public final class OpenCodeGoProvider implements BalanceProvider {
             case "monthly" -> "每月窗口重置";
             default -> displayName + "重置";
         };
+        double periodMinutes = switch (name) {
+            case "rolling" -> 300.0;
+            case "weekly" -> 10080.0;
+            case "monthly" -> 43200.0;
+            default -> 0.0;
+        };
+        double capWeight = switch (name) {
+            case "rolling" -> 2.0;
+            case "weekly" -> 5.0;
+            case "monthly" -> 10.0;
+            default -> -1.0;
+        };
         return new Window(displayName, Math.max(0, Math.min(100, usedPercent)),
-                resetsAt == null ? null : resetsAt, resetLabel);
+                resetsAt == null ? null : resetsAt, resetLabel, periodMinutes, capWeight);
     }
 
     private static void addWindowDetail(BalanceSnapshot.Builder builder, Window w, String label) {
@@ -168,12 +198,17 @@ public final class OpenCodeGoProvider implements BalanceProvider {
         final double usedPercent;
         final String resetsAt;
         final String resetLabel;
+        final double periodMinutes;
+        final double capWeight;
 
-        Window(String displayName, double usedPercent, String resetsAt, String resetLabel) {
+        Window(String displayName, double usedPercent, String resetsAt, String resetLabel,
+               double periodMinutes, double capWeight) {
             this.displayName = displayName;
             this.usedPercent = usedPercent;
             this.resetsAt = resetsAt;
             this.resetLabel = resetLabel;
+            this.periodMinutes = periodMinutes;
+            this.capWeight = capWeight;
         }
 
         double remainingPercent() {

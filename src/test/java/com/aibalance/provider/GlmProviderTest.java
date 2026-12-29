@@ -2,6 +2,7 @@ package com.aibalance.provider;
 
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaHierarchy;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,13 @@ class GlmProviderTest {
         assertEquals("%", snap.primaryCurrency());
         assertEquals("Coding Plan 额度", snap.primaryLabel());
         assertEquals("5 小时窗口剩余 60%", snap.message());
+        // GLM 5h:weekly 上限 1:5；周剩余 48% 折算后为 2.4 倍 5h 上限，不限制 5h，5h 自身为当前瓶颈。
+        assertEquals(2, snap.quotaWindows().size());
+        assertEquals(1.0, snap.quotaWindows().get(0).capWeight());
+        assertEquals(5.0, snap.quotaWindows().get(1).capWeight());
+        assertTrue(QuotaHierarchy.evaluate(snap).get("primary").bottleneck());
+        assertTrue(snap.details().stream().anyMatch(l -> l.label().contains("周窗口")
+                && l.label().contains("重置")));
         // 主窗口（5 小时）不再重复生成额度明细，重置时间紧贴进度条排在最前
         assertEquals("5 小时重置", snap.details().get(0).label());
         assertTrue(snap.details().stream().anyMatch(l -> l.label().equals("套餐档位") && l.value().equals("Pro")));

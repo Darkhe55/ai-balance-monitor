@@ -4,6 +4,7 @@ import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.BillingMode;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaWindowInfo;
 import com.aibalance.service.HttpSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -324,6 +325,19 @@ public final class MiniMaxProvider implements BalanceProvider {
             if (weeklyEnd != null && !weeklyEnd.isBlank()) {
                 builder.detail("周窗口重置", formatReset(weeklyEnd));
             }
+        }
+        // 官方未公开 5 小时与周额度的换算比例：只提供原始剩余量，不跨周期做数值预测；
+        // 周期耗尽时仍可作为硬阻断来源使用。
+        if (used5h != null) {
+            builder.quotaWindow(new QuotaWindowInfo("primary", "5 小时窗口", 300.0,
+                    100.0 - used5h, null, endTime, true));
+        } else if (weeklyUsed != null) {
+            builder.quotaWindow(new QuotaWindowInfo("primary", "周窗口", 10080.0,
+                    100.0 - weeklyUsed, null, weeklyEnd, true));
+        }
+        if (used5h != null && weeklyUsed != null) {
+            builder.quotaWindow(new QuotaWindowInfo("detail|周窗口", "周窗口", 10080.0,
+                    100.0 - weeklyUsed, null, weeklyEnd, false));
         }
         // 各模型额度明细（model_remains[] 元素）
         if (!models.isEmpty()) {

@@ -2,6 +2,7 @@ package com.aibalance.ui;
 
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaWindowInfo;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -201,6 +202,25 @@ class MainViewQuotaExtractTest {
     void emptyDisplayEntriesHidesAllQuotaRowsFromBall() {
         // 用户明确全部取消勾选：悬浮球也不能回退显示所有额度行
         assertTrue(MainView.extractQuotaRows(miniMaxSnapshot(), List.of(), null).isEmpty());
+    }
+
+    @Test
+    void extractQuotaRowsCarriesHierarchyStateToBallRows() {
+        BalanceSnapshot s = BalanceSnapshot.ok(ProviderId.OPENCODE_GO, "oc", "opencode")
+                .label("5 小时窗口剩余").currency("%").amount(80.0).percent(80.0)
+                .detail("每周窗口", "剩余 25%")
+                .detail("月总额度", "剩余 4%")
+                .quotaWindow(new QuotaWindowInfo("primary", "5 小时窗口", 300, 80, 2.0, null, true))
+                .quotaWindow(new QuotaWindowInfo("detail|每周窗口", "每周窗口", 10080, 25, 5.0, null, false))
+                .quotaWindow(new QuotaWindowInfo("detail|月总额度", "月总额度", 43200, 4, 10.0, null, false))
+                .build();
+
+        List<FloatingBallView.QuotaRow> qs = MainView.extractQuotaRows(s, null, null);
+        assertEquals(2, qs.size());
+        assertEquals(25.0, qs.get(0).percent(), 1e-9);
+        assertEquals(8.0, qs.get(0).effectivePercent(), 1e-9);
+        assertTrue(qs.get(0).effectivePercent() < qs.get(0).percent());
+        assertTrue(qs.get(1).bottleneck());
     }
 
     @Test

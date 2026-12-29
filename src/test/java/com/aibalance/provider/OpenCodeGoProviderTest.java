@@ -3,6 +3,7 @@ package com.aibalance.provider;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderCapability;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaHierarchy;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +33,11 @@ class OpenCodeGoProviderTest {
         assertEquals(76.6, snap.primaryAmount(), 1e-9);
         assertEquals(76.6, snap.percent(), 1e-9);
         assertEquals("5 小时窗口剩余", snap.primaryLabel());
+        assertEquals(3, snap.quotaWindows().size());
+        assertEquals(2.0, snap.quotaWindows().get(0).capWeight());
+        assertEquals(5.0, snap.quotaWindows().get(1).capWeight());
+        assertEquals(10.0, snap.quotaWindows().get(2).capWeight());
+        assertEquals(76.6, QuotaHierarchy.evaluate(snap).get("primary").effectivePercent(), 1e-9);
         // 最近窗口已作为主进度条展示，不再重复生成 metric 与明细
         assertNull(snap.metricOf(ProviderCapability.QUOTA));
         assertTrue(snap.details().stream().noneMatch(d -> d.label().contains("5小时窗口")));

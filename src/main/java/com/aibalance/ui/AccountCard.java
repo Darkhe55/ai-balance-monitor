@@ -5,15 +5,15 @@ import com.aibalance.i18n.I18n;
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaHierarchy;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
-import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.Cursor;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -23,6 +23,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -60,9 +61,8 @@ public final class AccountCard extends VBox {
     private final Label amountValue = new Label();
     private final Label amountCurrency = new Label();
     private final Label amountCaption = new Label();
-    private final HBox quotaTrack = new HBox();
-    private final Region quotaFill = new Region();
-    private final DoubleProperty quotaRatio = new SimpleDoubleProperty(0);
+    private final QuotaBarView quotaTrack;
+    private final StackPane quotaStateSlot = new StackPane();
     private final VBox detailsBox = new VBox(6);
     private final VBox metricsBox = new VBox(6);
     private final HBox statusPill = new HBox(6);
@@ -70,9 +70,6 @@ public final class AccountCard extends VBox {
     private final Label statusText = new Label();
     private final Label updatedLabel = new Label();
     private final Region brandDot = new Region();
-
-    /** 额度耗尽（剩余 ≤0.5%）时的红色脉动动画。 */
-    private Timeline pulse;
 
     private BalanceSnapshot current;
 
@@ -140,20 +137,18 @@ public final class AccountCard extends VBox {
         // 换行宽度跟随卡片实际宽度（窗口变窄、卡片缩到 300px 时固定 280 会溢出内边距）
         amountCaption.maxWidthProperty().bind(card.widthProperty().subtract(34));
         amountCaption.setWrapText(true);
-        HBox amountRow = new HBox(8, amountValue, amountCurrency);
+        quotaStateSlot.setAlignment(Pos.CENTER_LEFT);
+        quotaStateSlot.setVisible(false);
+        quotaStateSlot.setManaged(false);
+        HBox amountRow = new HBox(8, amountValue, amountCurrency, quotaStateSlot);
         amountRow.setAlignment(Pos.BASELINE_LEFT);
         VBox amountBox = new VBox(1, amountRow, amountCaption);
 
-        // 剩余额度进度条：percent 驱动，额度耗尽（≤0.5%）时红色脉动
+        // 剩余额度进度条：由 QuotaBarView 用实心/灰斜纹/菱形表达有效额度。
+        quotaTrack = new QuotaBarView(6, lightTheme);
         quotaTrack.getStyleClass().add("quota-track");
-        quotaTrack.setMinHeight(6);
-        quotaTrack.setPrefHeight(6);
-        quotaTrack.setMaxHeight(6);
         quotaTrack.setVisible(false);
         quotaTrack.setManaged(false);
-        quotaFill.getStyleClass().add("quota-fill");
-        quotaFill.prefWidthProperty().bind(quotaTrack.widthProperty().multiply(quotaRatio));
-        quotaTrack.getChildren().add(quotaFill);
 
         // 能力区块（balance/usage/cost/quota/spendLimit 各维度独立指标，按能力自然适配）
         metricsBox.getStyleClass().add("card-metrics");
@@ -241,7 +236,8 @@ public final class AccountCard extends VBox {
             }
         }
         amountCaption.setText(buildCaption(snap));
-        updateQuotaBar(snap);
+        java.util.Map<String, QuotaHierarchy.State> quotaStates = QuotaHierarchy.evaluate(snap);
+        updateQuotaBar(snap, quotaStates.get("primary"));
         updateMetrics(snap);
 
         detailsBox.getChildren().clear();
@@ -263,9 +259,10 @@ public final class AccountCard extends VBox {
             detailsBox.setVisible(true);
             detailsBox.setManaged(true);
             for (BalanceSnapshot.DetailLine line : details) {
+                QuotaHierarchy.State quotaState = quotaStates.get(line.key());
                 // 用户为明细选择「进度条」且值含可解析的「剩余 X%」时，渲染为小进度条；否则文字行
                 if (EntryFormat.detailWantsBar(account.getEntryModes(), line.key(), line.value())) {
-                    detailsBox.getChildren().add(buildDetailBarRow(line));
+                    detailsBox.getChildren().add(buildDetailBarRow(line, quotaState));
                 } else {
                     // 标签与值来自后端 provider 包：匹配逻辑用原文，显示时再翻译
                     Label label = new Label(I18n.t(line.label()));
@@ -275,9 +272,17 @@ public final class AccountCard extends VBox {
                     value.getStyleClass().add("detail-value");
                     value.setMaxWidth(200);
                     value.setWrapText(true);
+                    styleQuotaLabels(label, value, line.value(), quotaState);
                     Region spacer = new Region();
                     HBox.setHgrow(spacer, Priority.ALWAYS);
-                    HBox row = new HBox(8, label, spacer, value);
+                    HBox row = new HBox(8);
+                    Canvas mark = quotaState == null ? null
+                            : QuotaStateMark.state(lightTheme, quotaState.blocked(),
+                                    quotaState.bottleneck(), 13);
+                    if (mark != null) {
+                        row.getChildren().add(mark);
+                    }
+                    row.getChildren().addAll(label, spacer, value);
                     row.setAlignment(Pos.CENTER_LEFT);
                     detailsBox.getChildren().add(row);
                 }
@@ -371,31 +376,24 @@ public final class AccountCard extends VBox {
     }
 
     /** 明细进度条行：标签 + 固定宽度小进度条 + 剩余百分比（完整值作为 tooltip）。 */
-    private HBox buildDetailBarRow(BalanceSnapshot.DetailLine line) {
+    private HBox buildDetailBarRow(BalanceSnapshot.DetailLine line, QuotaHierarchy.State quotaState) {
         Double pct = EntryFormat.parseRemainPercent(line.value());
         Label label = new Label(I18n.t(line.label()));
         label.getStyleClass().add("detail-label");
         label.setMaxWidth(150);
         label.setWrapText(true);
 
-        HBox track = new HBox();
+        QuotaBarView track = new QuotaBarView(5, lightTheme);
         track.getStyleClass().add("quota-track");
         track.setMinWidth(90);
         track.setPrefWidth(90);
         track.setMaxWidth(90);
-        track.setMinHeight(5);
-        track.setPrefHeight(5);
-        track.setMaxHeight(5);
         if (pct != null) {
-            double ratio = Math.max(0, Math.min(100, pct)) / 100.0;
-            Region fill = new Region();
-            fill.getStyleClass().add("quota-fill");
-            fill.prefWidthProperty().bind(track.widthProperty().multiply(ratio));
-            if (pct <= 0.5) {
-                track.getStyleClass().add("quota-track-empty");
-                fill.getStyleClass().add("quota-fill-empty");
-            }
-            track.getChildren().add(fill);
+            double raw = Math.max(0, Math.min(100, pct));
+            double effective = quotaState != null ? quotaState.effectivePercent() : raw;
+            boolean blocked = quotaState != null ? quotaState.blocked() : pct <= 0.0;
+            boolean bottleneck = quotaState != null && quotaState.bottleneck();
+            track.setState(raw, effective, blocked, bottleneck);
             javafx.scene.control.Tooltip.install(track,
                     new javafx.scene.control.Tooltip(I18n.t(line.label()) + " " + line.value()));
         }
@@ -404,12 +402,41 @@ public final class AccountCard extends VBox {
         pctLabel.getStyleClass().add("detail-value");
         pctLabel.setMinWidth(50);
         pctLabel.setAlignment(Pos.CENTER_RIGHT);
+        styleQuotaLabels(label, pctLabel, line.value(), quotaState);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox row = new HBox(8, label, spacer, track, pctLabel);
+        HBox row = new HBox(8);
+        Canvas mark = quotaState == null ? null
+                : QuotaStateMark.state(lightTheme, quotaState.blocked(),
+                        quotaState.bottleneck(), 13);
+        if (mark != null) {
+            row.getChildren().add(mark);
+        }
+        row.getChildren().addAll(label, spacer, track, pctLabel);
         row.setAlignment(Pos.CENTER_LEFT);
         return row;
+    }
+
+    private void styleQuotaLabels(Label label, Label value, String rawValue,
+                                  QuotaHierarchy.State state) {
+        if (state == null) {
+            return;
+        }
+        Double raw = EntryFormat.parseRemainPercent(rawValue);
+        boolean zero = raw != null && raw <= 0.0;
+        if (state.blocked() || zero) {
+            if (zero) {
+                value.setStyle("-fx-text-fill: " + QuotaBarView.redCss(lightTheme) + ";");
+            } else {
+                label.setOpacity(0.55);
+                value.setOpacity(0.55);
+            }
+        } else if (state.bottleneck() || state.constrained()) {
+            String css = QuotaBarView.amberCss(lightTheme);
+            label.setStyle("-fx-text-fill: " + css + ";");
+            value.setStyle("-fx-text-fill: " + css + ";");
+        }
     }
 
     private String formatMetric(BalanceSnapshot.MetricBlock m) {
@@ -517,19 +544,27 @@ public final class AccountCard extends VBox {
         return msg == null || msg.isBlank() ? "" : msg;
     }
 
-    /** 剩余额度进度条：percent 有值时显示并填充；耗尽（≤0.5%）切换红色脉动样式。 */
-    private void updateQuotaBar(BalanceSnapshot snap) {
+    /** 剩余额度进度条：有结构化窗口时按换算后的有效比例绘制实心/灰斜纹。 */
+    private void updateQuotaBar(BalanceSnapshot snap, QuotaHierarchy.State primaryState) {
         Double pct = snap.percent();
         if (pct == null) {
             quotaTrack.setVisible(false);
             quotaTrack.setManaged(false);
-            stopPulse();
+            setQuotaStateSlot(false, false);
+            amountValue.setOpacity(1.0);
+            amountCurrency.setOpacity(1.0);
             return;
         }
-        double ratio = Math.max(0, Math.min(100, pct)) / 100.0;
-        quotaRatio.set(ratio);
+        double raw = Math.max(0, Math.min(100, pct));
+        double effective = primaryState != null ? primaryState.effectivePercent() : raw;
+        boolean blocked = primaryState != null && primaryState.blocked();
+        boolean bottleneck = primaryState != null && primaryState.bottleneck();
+        quotaTrack.setState(raw, effective, blocked, bottleneck);
         quotaTrack.setVisible(true);
         quotaTrack.setManaged(true);
+        amountValue.setOpacity(blocked ? 0.45 : 1.0);
+        amountCurrency.setOpacity(blocked ? 0.45 : 1.0);
+        setQuotaStateSlot(blocked, bottleneck);
         // 主进度条悬停文本带上快照的主标签与说明（如"5 小时窗口剩余"），
         // 避免只写"额度/剩余"让用户误以为代表总额度
         String tipLabel = I18n.t(snap.primaryLabel());
@@ -539,40 +574,18 @@ public final class AccountCard extends VBox {
                 : (tipMsg == null || tipMsg.isBlank() ? tipLabel : I18n.t("%s，%s", tipLabel, tipMsg));
         javafx.scene.control.Tooltip.install(quotaTrack,
                 new javafx.scene.control.Tooltip(String.format("%s %.0f%%", tip, pct)));
-        boolean exhausted = pct <= 0.5;
-        quotaTrack.getStyleClass().remove("quota-track-empty");
-        quotaFill.getStyleClass().remove("quota-fill-empty");
-        if (exhausted) {
-            // 额度耗尽：整条轨道切换红色警示底 + 红色填充 + 脉动（0% 时填充宽度为 0，
-            // 依靠轨道底色仍能显示"耗尽"状态）
-            quotaTrack.getStyleClass().add("quota-track-empty");
-            quotaFill.getStyleClass().add("quota-fill-empty");
-            startPulse();
+    }
+
+    private void setQuotaStateSlot(boolean blocked, boolean bottleneck) {
+        quotaStateSlot.getChildren().clear();
+        Canvas mark = QuotaStateMark.state(lightTheme, blocked, bottleneck, blocked ? 22 : 18);
+        if (mark == null) {
+            quotaStateSlot.setVisible(false);
+            quotaStateSlot.setManaged(false);
         } else {
-            stopPulse();
-        }
-    }
-
-    private void startPulse() {
-        if (pulse != null) {
-            return;
-        }
-        pulse = new Timeline(
-                new KeyFrame(Duration.ZERO,
-                        new KeyValue(quotaTrack.opacityProperty(), 0.55, Interpolator.EASE_BOTH)),
-                new KeyFrame(Duration.millis(700),
-                        new KeyValue(quotaTrack.opacityProperty(), 1.0, Interpolator.EASE_BOTH)),
-                new KeyFrame(Duration.millis(1400),
-                        new KeyValue(quotaTrack.opacityProperty(), 0.55, Interpolator.EASE_BOTH)));
-        pulse.setCycleCount(Timeline.INDEFINITE);
-        pulse.play();
-    }
-
-    private void stopPulse() {
-        if (pulse != null) {
-            pulse.stop();
-            pulse = null;
-            quotaTrack.setOpacity(1.0);
+            quotaStateSlot.getChildren().add(mark);
+            quotaStateSlot.setVisible(true);
+            quotaStateSlot.setManaged(true);
         }
     }
 

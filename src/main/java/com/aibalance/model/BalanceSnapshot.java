@@ -40,6 +40,8 @@ public final class BalanceSnapshot {
     private final List<DetailLine> details;
     private final String message;
     private final Instant fetchedAt;
+    /** 结构化套餐额度窗口（仅多周期套餐提供；旧入口为空，UI 回退原行为）。 */
+    private final List<QuotaWindowInfo> quotaWindows;
 
     /** 本次快照实际覆盖的能力维度（厂商声明能力 ∩ 本次成功返回）。 */
     private final java.util.EnumSet<ProviderCapability> capabilities;
@@ -141,6 +143,7 @@ public final class BalanceSnapshot {
         this.details = List.copyOf(builder.details);
         this.message = builder.message;
         this.fetchedAt = builder.fetchedAt != null ? builder.fetchedAt : Instant.now();
+        this.quotaWindows = List.copyOf(builder.quotaWindows);
         this.capabilities = builder.capabilities == null
                 ? java.util.EnumSet.noneOf(ProviderCapability.class)
                 : java.util.EnumSet.copyOf(builder.capabilities);
@@ -192,6 +195,11 @@ public final class BalanceSnapshot {
         return details;
     }
 
+    /** 结构化套餐额度窗口；没有提供时为空列表。 */
+    public List<QuotaWindowInfo> quotaWindows() {
+        return quotaWindows;
+    }
+
     /** 本次快照覆盖的能力维度。 */
     public java.util.EnumSet<ProviderCapability> capabilities() {
         return java.util.EnumSet.copyOf(capabilities);
@@ -234,6 +242,7 @@ public final class BalanceSnapshot {
         private Instant fetchedAt;
         private java.util.EnumSet<ProviderCapability> capabilities;
         private final List<MetricBlock> metrics = new ArrayList<>();
+        private final List<QuotaWindowInfo> quotaWindows = new ArrayList<>();
 
         private Builder(ProviderId providerId, String accountId, String accountName, Status status) {
             this.providerId = providerId;
@@ -269,6 +278,13 @@ public final class BalanceSnapshot {
 
         public Builder detail(String label, String value) {
             this.details.add(new DetailLine(label, value));
+            return this;
+        }
+
+        public Builder quotaWindow(QuotaWindowInfo window) {
+            if (window != null) {
+                this.quotaWindows.add(window);
+            }
             return this;
         }
 

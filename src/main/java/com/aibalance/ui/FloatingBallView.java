@@ -13,6 +13,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
 import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -77,11 +78,22 @@ public final class FloatingBallView {
     public static final class QuotaRow {
         private final String label;
         private final Double percent;
+        private final Double effectivePercent;
+        private final boolean blocked;
+        private final boolean bottleneck;
         private final String resetTime;
 
         public QuotaRow(String label, Double percent, String resetTime) {
+            this(label, percent, percent, false, false, resetTime);
+        }
+
+        public QuotaRow(String label, Double percent, Double effectivePercent,
+                        boolean blocked, boolean bottleneck, String resetTime) {
             this.label = label;
             this.percent = percent;
+            this.effectivePercent = effectivePercent;
+            this.blocked = blocked;
+            this.bottleneck = bottleneck;
             this.resetTime = resetTime;
         }
 
@@ -91,6 +103,18 @@ public final class FloatingBallView {
 
         public Double percent() {
             return percent;
+        }
+
+        public Double effectivePercent() {
+            return effectivePercent;
+        }
+
+        public boolean blocked() {
+            return blocked;
+        }
+
+        public boolean bottleneck() {
+            return bottleneck;
         }
 
         /** 下一次刷新（窗口重置）时间，如 "11-28 20:00" / "13小时25分" / "42分10秒"；无则 null。 */
@@ -108,12 +132,23 @@ public final class FloatingBallView {
         private final String statusText;
         private final String amountText;
         private final Double percent;
+        private final Double effectivePercent;
+        private final boolean blocked;
+        private final boolean bottleneck;
         private final String caption;
         private final List<QuotaRow> quotas;
 
         public BallRow(String accountName, String providerDisplay, String brandColor,
                        BalanceSnapshot.Status status, String statusText, String amountText,
                        Double percent, String caption, List<QuotaRow> quotas) {
+            this(accountName, providerDisplay, brandColor, status, statusText, amountText,
+                    percent, percent, false, false, caption, quotas);
+        }
+
+        public BallRow(String accountName, String providerDisplay, String brandColor,
+                       BalanceSnapshot.Status status, String statusText, String amountText,
+                       Double percent, Double effectivePercent, boolean blocked,
+                       boolean bottleneck, String caption, List<QuotaRow> quotas) {
             this.accountName = accountName;
             this.providerDisplay = providerDisplay;
             this.brandColor = brandColor;
@@ -121,6 +156,9 @@ public final class FloatingBallView {
             this.statusText = statusText;
             this.amountText = amountText;
             this.percent = percent;
+            this.effectivePercent = effectivePercent;
+            this.blocked = blocked;
+            this.bottleneck = bottleneck;
             this.caption = caption;
             this.quotas = quotas;
         }
@@ -151,6 +189,18 @@ public final class FloatingBallView {
 
         public Double percent() {
             return percent;
+        }
+
+        public Double effectivePercent() {
+            return effectivePercent;
+        }
+
+        public boolean blocked() {
+            return blocked;
+        }
+
+        public boolean bottleneck() {
+            return bottleneck;
         }
 
         public String caption() {
@@ -642,7 +692,7 @@ public final class FloatingBallView {
 
         // 账户级剩余进度条（有比例数据时显示，全宽统一）
         if (r.percent() != null) {
-            cell.getChildren().add(buildAccountBar(r.percent()));
+            cell.getChildren().add(buildAccountBar(r));
         }
 
         // 多额度窗口子行：每个窗口独立进度条 + 下次刷新时间
@@ -658,58 +708,81 @@ public final class FloatingBallView {
         return cell;
     }
 
-    /** 账户主进度条：全宽轨道 + 剩余百分比（耗尽时红色脉动）。 */
-    private HBox buildAccountBar(double percent) {
-        double pct = Math.max(0, Math.min(100, percent));
-        Region bar = new Region();
-        bar.getStyleClass().add("ball-progress-track");
+    /** 账户主进度条：按有效比例绘制实心/灰斜纹；阻断时带红锁。 */
+    private HBox buildAccountBar(BallRow r) {
+        double pct = Math.max(0, Math.min(100, r.percent() == null ? 0 : r.percent()));
+        double effective = r.effectivePercent() == null ? pct
+                : Math.max(0, Math.min(pct, r.effectivePercent()));
+        QuotaBarView bar = new QuotaBarView(6, lightTheme);
+        bar.setMinWidth(30);
         bar.setPrefHeight(6);
-        Region fill = makeProgressFill(pct, bar);
-        StackPane track = new StackPane(bar, fill);
-        StackPane.setAlignment(fill, Pos.CENTER_LEFT);
-        HBox.setHgrow(track, Priority.ALWAYS);
+        bar.setMaxHeight(6);
+        HBox.setHgrow(bar, Priority.ALWAYS);
+        bar.setState(pct, effective, r.blocked(), r.bottleneck());
         Label pctLabel = new Label(String.format("%.0f%%", pct));
         pctLabel.getStyleClass().add("ball-row-pct");
-        if (pct <= 0) {
-            startExhaustPulse(fill);
+        if (r.blocked() || pct <= 0) {
+            pctLabel.setOpacity(0.55);
+        } else if (r.bottleneck()) {
+            pctLabel.setStyle("-fx-text-fill: " + QuotaBarView.amberCss(lightTheme) + ";");
         }
-        HBox row = new HBox(6, track, pctLabel);
+        HBox row = new HBox(6, bar);
+        Canvas mark = QuotaStateMark.state(lightTheme, r.blocked(), r.bottleneck(), 13);
+        if (mark != null) {
+            row.getChildren().add(mark);
+        }
+        row.getChildren().add(pctLabel);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(3, 10, 4, 10));
         row.setMinWidth(0);
         return row;
     }
 
-    /** 单个额度窗口子行：窗口名 + 独立进度条 + 百分比 + 下次刷新时间（耗尽时红色脉动）。 */
+    /** 单个额度窗口子行：窗口名 + 独立进度条 + 百分比 + 下次刷新时间；状态通过图形表达。 */
     private HBox buildQuotaRow(QuotaRow q) {
         Label lbl = new Label(I18n.t(q.label()));
         lbl.getStyleClass().add("ball-quota-label");
         lbl.setMaxWidth(76);
 
         double pct = q.percent() == null ? -1 : Math.max(0, Math.min(100, q.percent()));
-        Region bar = new Region();
-        bar.getStyleClass().add("ball-progress-track");
+        double raw = Math.max(0, pct);
+        double effective = q.effectivePercent() == null ? raw
+                : Math.max(0, Math.min(raw, q.effectivePercent()));
+        QuotaBarView bar = new QuotaBarView(6, lightTheme);
+        bar.setMinWidth(24);
         bar.setPrefHeight(6);
-        Region fill = makeProgressFill(Math.max(0, pct), bar);
-        StackPane track = new StackPane(bar, fill);
-        StackPane.setAlignment(fill, Pos.CENTER_LEFT);
-        HBox.setHgrow(track, Priority.ALWAYS);
+        bar.setMaxHeight(6);
+        HBox.setHgrow(bar, Priority.ALWAYS);
+        bar.setState(raw, effective, q.blocked(), q.bottleneck());
 
         Label pctLabel = new Label(q.percent() == null ? "--" : String.format("%.0f%%", pct));
         pctLabel.getStyleClass().add("ball-row-pct");
         pctLabel.setMinWidth(34);
         pctLabel.setMaxWidth(34);
+        if (q.blocked() || pct <= 0) {
+            lbl.setOpacity(0.55);
+            pctLabel.setOpacity(0.55);
+            if (pct <= 0) {
+                pctLabel.setOpacity(1.0);
+                pctLabel.setStyle("-fx-text-fill: " + QuotaBarView.redCss(lightTheme) + ";");
+            }
+        } else if (q.bottleneck() || effective < raw - 0.05) {
+            String css = QuotaBarView.amberCss(lightTheme);
+            lbl.setStyle("-fx-text-fill: " + css + ";");
+            pctLabel.setStyle("-fx-text-fill: " + css + ";");
+        }
 
         // 周/月额度重置在 1 天以上显示日期（11-28 20:00），需比原「HH:mm」更宽的文本区
         Label reset = new Label(q.resetTime() == null ? "" : I18n.t("下次刷新 ") + q.resetTime());
         reset.getStyleClass().add("ball-quota-reset");
         reset.setMaxWidth(126);
 
-        if (pct <= 0) {
-            startExhaustPulse(fill);
+        HBox row = new HBox(6, lbl);
+        Canvas mark = QuotaStateMark.state(lightTheme, q.blocked(), q.bottleneck(), 13);
+        if (mark != null) {
+            row.getChildren().add(mark);
         }
-
-        HBox row = new HBox(6, lbl, track, pctLabel, reset);
+        row.getChildren().addAll(bar, pctLabel, reset);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(2, 10, 4, 10));
         row.setMinWidth(0);
@@ -788,6 +861,9 @@ public final class FloatingBallView {
             applyLightTheme();
         } else {
             scene.getStylesheets().removeIf(s -> s.contains("theme-light"));
+        }
+        if (panelMode && stage.isShowing()) {
+            rebuildRows();
         }
     }
 

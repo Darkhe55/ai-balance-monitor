@@ -3,6 +3,7 @@ package com.aibalance.ui;
 import com.aibalance.model.AccountConfig;
 import com.aibalance.model.BalanceSnapshot;
 import com.aibalance.model.ProviderId;
+import com.aibalance.model.QuotaHierarchy;
 import com.aibalance.service.BalanceMonitor;
 import com.aibalance.service.ConfigStore;
 import com.aibalance.i18n.I18n;
@@ -204,8 +205,20 @@ public final class MainView extends BorderPane {
                 amountText = String.format("%.2f", s.primaryAmount()) + (cur == null || cur.isBlank() ? "" : " " + cur);
             }
             String caption = s == null ? null : ballCaption(s);
+            Double effectivePercent = null;
+            boolean blocked = false;
+            boolean bottleneck = false;
+            if (s != null) {
+                QuotaHierarchy.State primaryState = QuotaHierarchy.evaluate(s).get("primary");
+                if (primaryState != null) {
+                    effectivePercent = primaryState.effectivePercent();
+                    blocked = primaryState.blocked();
+                    bottleneck = primaryState.bottleneck();
+                }
+            }
             out.add(new FloatingBallView.BallRow(acc.getName(), pid.getDisplayName(),
-                    pid.getBrandColor(), status, statusText, amountText, percent, caption,
+                    pid.getBrandColor(), status, statusText, amountText, percent,
+                    effectivePercent, blocked, bottleneck, caption,
                     s == null ? java.util.List.of()
                     : extractQuotaRows(s, acc.getDisplayEntries(), acc.getEntryModes())));
         }
@@ -231,6 +244,7 @@ public final class MainView extends BorderPane {
         }
         // 先按「展示条目」配置过滤（与主卡片一致的可见明细）
         List<BalanceSnapshot.DetailLine> details = AccountCard.filterDetails(s.details(), displayEntries);
+        java.util.Map<String, QuotaHierarchy.State> quotaStates = QuotaHierarchy.evaluate(s);
         // 第一遍：收集 <name>重置 → 时间（name = label 去掉"重置"）
         java.util.Map<String, String> resets = new java.util.HashMap<>();
         for (BalanceSnapshot.DetailLine d : details) {
@@ -275,8 +289,17 @@ public final class MainView extends BorderPane {
                 if (reset == null && embeddedReset != null && !embeddedReset.isEmpty()) {
                     reset = formatResetTime(embeddedReset);
                 }
-                out.add(new FloatingBallView.QuotaRow(displayLabel,
-                        EntryFormat.parseRemainPercent(val), reset));
+                Double raw = EntryFormat.parseRemainPercent(val);
+                QuotaHierarchy.State state = quotaStates.get("detail|" + lbl);
+                if (state == null) {
+                    state = quotaStates.get("detail|" + displayLabel);
+                }
+                if (state != null) {
+                    out.add(new FloatingBallView.QuotaRow(displayLabel, raw,
+                            state.effectivePercent(), state.blocked(), state.bottleneck(), reset));
+                } else {
+                    out.add(new FloatingBallView.QuotaRow(displayLabel, raw, reset));
+                }
             } else if (displayLabel.startsWith("模型")) {
                 out.add(new FloatingBallView.QuotaRow(displayLabel,
                         EntryFormat.parseRemainPercent(val), null));
