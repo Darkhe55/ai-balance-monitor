@@ -716,7 +716,8 @@ public final class FloatingBallView {
         QuotaBarView bar = new QuotaBarView(6, lightTheme);
         bar.setMinWidth(30);
         bar.setPrefHeight(6);
-        bar.setMaxHeight(6);
+        // 原实现由 HBox/StackPane 把轨道拉伸到整行内容高度；不要锁死 6px，否则悬浮球会变细。
+        bar.setMaxHeight(Double.MAX_VALUE);
         HBox.setHgrow(bar, Priority.ALWAYS);
         bar.setState(pct, effective, r.blocked(), r.bottleneck());
         Label pctLabel = new Label(String.format("%.0f%%", pct));
@@ -728,7 +729,7 @@ public final class FloatingBallView {
             pctLabel.setStyle("-fx-text-fill: " + QuotaBarView.amberCss(lightTheme) + ";");
         }
         HBox row = new HBox(6, bar);
-        Canvas mark = QuotaStateMark.state(lightTheme, r.blocked(), bottleneckWarning, 13);
+        Canvas mark = QuotaStateMark.state(lightTheme, r.blocked(), bottleneckWarning, 11);
         if (mark != null) {
             row.getChildren().add(mark);
         }
@@ -752,7 +753,7 @@ public final class FloatingBallView {
         QuotaBarView bar = new QuotaBarView(6, lightTheme);
         bar.setMinWidth(24);
         bar.setPrefHeight(6);
-        bar.setMaxHeight(6);
+        bar.setMaxHeight(Double.MAX_VALUE);
         HBox.setHgrow(bar, Priority.ALWAYS);
         bar.setState(raw, effective, q.blocked(), q.bottleneck());
 
@@ -780,7 +781,7 @@ public final class FloatingBallView {
         reset.setMaxWidth(126);
 
         HBox row = new HBox(6, lbl);
-        Canvas mark = QuotaStateMark.state(lightTheme, q.blocked(), bottleneckWarning, 13);
+        Canvas mark = QuotaStateMark.state(lightTheme, q.blocked(), bottleneckWarning, 11);
         if (mark != null) {
             row.getChildren().add(mark);
         }
